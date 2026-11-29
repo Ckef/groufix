@@ -12,7 +12,6 @@
 
 #include "groufix/containers/dict.h"
 #include "groufix/scene/props.h"
-#include "groufix/scene/type.h"
 #include "groufix/def.h"
 
 
@@ -20,6 +19,35 @@
  * Scene declaration.
  */
 typedef struct GFXScene GFXScene;
+
+
+/**
+ * Node meta-type definition.
+ */
+typedef struct GFXNodeType
+{
+	// Name of the meta-type.
+	const char* name;
+
+	// Type this inherits from.
+	const struct GFXNodeType* inherits;
+
+
+	// Dynamic allocation.
+	struct
+	{
+		size_t size; // Size to allocate in bytes, 0 to disallow.
+
+		// Initializes a node of this type.
+		//  name Must be NULL-terminated or NULL for empty string.
+		bool (*init)(void* node, const char* name, const struct GFXNodeType* type);
+
+		// Clears a node of this type.
+		void (*clear)(void* node, const struct GFXNodeType *type);
+
+	} alloc;
+
+} GFXNodeType;
 
 
 /**
@@ -63,48 +91,11 @@ typedef struct GFXNode
 
 
 /**
- * Spatial node property definition.
+ * Node meta-type.
  */
-typedef struct GFXSpatialNode
-{
-	GFXNode base;
-	bool    mdirty; // Transform dirty flag.
-
-	// Public dirty flag.
-	struct
-	{
-		GFXValueProperty prop;
-		bool             value;
-
-	} dirty;
-
-	// Global transform matrix.
-	struct
-	{
-		GFXValueProperty  prop;
-		alignas(32) float values[16]; // Column-major.
-
-	} mglobal;
-
-	// Local transform matrix.
-	struct
-	{
-		GFXValueProperty  prop;
-		alignas(32) float values[16]; // Column-major.
-
-	} mlocal;
-
-} GFXSpatialNode;
-
-
-/**
- * Node & Spatial node meta-types.
- */
-#define GFX_NODE_TYPE         (&gfx_node_type)
-#define GFX_SPATIAL_NODE_TYPE (&gfx_spatial_node_type)
+#define GFX_NODE_TYPE (&gfx_node_type)
 
 GFX_API const GFXNodeType gfx_node_type;
-GFX_API const GFXNodeType gfx_spatial_node_type;
 
 
 /**
@@ -266,76 +257,6 @@ static inline size_t gfx_node_get_index(GFXNode* node)
 }
 
 /**
- * Retrieves the dirty flag of a spatial node.
- * @param node Cannot be NULL.
- */
-static inline bool gfx_snode_is_dirty(GFXSpatialNode* node)
-{
-	assert(node != NULL);
-
-	return node->dirty.value;
-}
-
-/**
- * Resets the dirty flag of a spatial node.
- * @param node Cannot be NULL.
- */
-static inline void gfx_snode_reset_dirty(GFXSpatialNode* node)
-{
-	assert(node != NULL);
-
-	node->dirty.value = 0;
-}
-
-/**
- * Sets the global transform matrix of a spatial node.
- * @param node   Cannot be NULL.
- * @param values Cannot be NULL, must be a column-major 4x4 matrix.
- */
-static inline bool gfx_snode_set_mglobal(GFXSpatialNode* node, const float* values)
-{
-	assert(node != NULL);
-	assert(values != NULL);
-
-	return gfx_value_prop_set(&node->mglobal.prop, values);
-}
-
-/**
- * Retrieves the global transform matrix of a spatial node.
- * @param node Cannot be NULL.
- */
-static inline const float* gfx_snode_get_mglobal(GFXSpatialNode* node)
-{
-	assert(node != NULL);
-
-	return gfx_value_prop_get(&node->mglobal.prop);
-}
-
-/**
- * Sets the local transform matrix of a spatial node.
- * @param node   Cannot be NULL.
- * @param values Cannot be NULL, must be a column-major 4x4 matrix.
- */
-static inline bool gfx_snode_set_mlocal(GFXSpatialNode* node, const float* values)
-{
-	assert(node != NULL);
-	assert(values != NULL);
-
-	return gfx_value_prop_set(&node->mlocal.prop, values);
-}
-
-/**
- * Retrieves the local transform matrix of a spatial node.
- * @param node Cannot be NULL.
- */
-static inline const float* gfx_snode_get_mlocal(GFXSpatialNode* node)
-{
-	assert(node != NULL);
-
-	return node->mlocal.values;
-}
-
-/**
  * Initializes a node.
  * The object pointed to by node cannot be moved or copied!
  * @param node Cannot be NULL.
@@ -351,20 +272,38 @@ GFX_API bool gfx_node_init(GFXNode* node, const char* name);
  */
 GFX_API void gfx_node_clear(GFXNode* node);
 
-/**
- * Initializes a spatial node.
- * The object pointed to by node cannot be moved or copied!
- * @param node Cannot be NULL.
- * @see gfx_node_init.
- */
-GFX_API bool gfx_snode_init(GFXSpatialNode* node, const char* name);
+
+/****************************
+ * Dynamic (typed) node operations.
+ ****************************/
 
 /**
- * Clears a spatial node, invalidating the contents of `node`.
- * @param node Cannot be NULL.
- * @see gfx_node_clear.
+ * Initializes a node from meta-type.
+ * The object pointed to by node cannot be moved or copied!
+ * @param node Cannot be NULL, must be >= type->alloc.size bytes.
+ * @param name Must be NULL-terminated or NULL for empty string.
  */
-GFX_API void gfx_snode_clear(GFXSpatialNode* node);
+static inline bool gfx_node_tinit(void* node, const char* name, const GFXNodeType* type)
+{
+	assert(node != NULL);
+	assert(type != NULL);
+
+	return (type->alloc.size > 0 && type->alloc.init) ?
+		type->alloc.init(node, name, type) : 0;
+}
+
+/**
+ * Clears a node from meta-type, invalidating the contents of `node`.
+ * @param node Cannot be NULL, must be >= type->alloc.size bytes.
+ */
+static inline void gfx_node_tclear(void* node, const GFXNodeType* type)
+{
+	assert(node != NULL);
+	assert(type != NULL);
+
+	if (type->alloc.size > 0 && type->alloc.clear)
+		type->alloc.clear(node, type);
+}
 
 
 #endif

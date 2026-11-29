@@ -13,7 +13,6 @@
 #include "groufix/containers/dict.h"
 #include "groufix/containers/vec.h"
 #include "groufix/scene/node.h"
-#include "groufix/scene/type.h"
 #include "groufix/def.h"
 
 

@@ -6,7 +6,7 @@
  * www     : <www.vuzzel.nl>
  */
 
-#include "groufix/scene.h"
+#include "groufix/scene/interop.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -55,6 +55,62 @@ static int gfx_scene_cmp_nodes_(const GFXNode* l, const GFXNode* r)
 	gfx_scene_cmp_nodes_(lElem, rElem)
 
 #include "groufix/sort.h"
+
+
+/****************************/
+bool gfx_scene_add_node_(GFXScene* scene, GFXNode* node)
+{
+	assert(scene != NULL);
+	assert(node != NULL);
+
+	// Do nothing if we do not have a process callback.
+	if (node->process.fn == NULL) return 1;
+
+	// If removed, simply un-remove.
+	// The 'removed' dict might contain invalidated pointers, but if one of
+	// those happens to match the node we're inserting, there is no difference.
+	// Just remove it from the dict, it's still in the list.
+	if (gfx_dict_erase(&scene->process.removed, node) == NULL)
+	{
+		// If it wasn't removed, add it to the list.
+		if (!gfx_vec_push(&scene->process.list, 1, &node))
+			return 0;
+	}
+
+	// Always set dirty, if we un-remove it could have been an old node.
+	scene->process.dirty |= 0x01;
+
+	return 1;
+}
+
+/****************************/
+void gfx_scene_remove_node_(GFXScene* scene, GFXNode* node)
+{
+	assert(scene != NULL);
+	assert(node != NULL);
+
+	// If we do not have a process callback, it should already be removed.
+	if (node->process.fn == NULL) return;
+
+	// Simply add it to the 'removed' dict.
+	// The pointer we add to the dict might become invalidated afterwards.
+	// However this does not matter, we only need its value to remove it
+	// from the list later.
+	if (!gfx_dict_set(&scene->process.removed, node, node))
+	{
+		// If we can't add it to the dict,
+		// search for it in the list and directly remove it.
+		for (size_t i = 0; i < scene->process.list.size; ++i)
+			if (node == *(GFXNode**)gfx_vec_at(&scene->process.list, i))
+			{
+				gfx_vec_erase(&scene->process.list, 1, i);
+				break;
+			}
+
+		// Set dirty, but without re-sorting!
+		scene->process.dirty |= 0x02;
+	}
+}
 
 
 /****************************/
