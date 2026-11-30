@@ -11,18 +11,22 @@
 #include <string.h>
 
 
+// Window events function pointer alignment compatibility.
+static_assert(
+	alignof(GFXWindowEvents) <= alignof(max_align_t),
+	"Function pointer alignment cannot be stricter than max_align_t.");
+
+
 // Retrieve the GFXListNode* from a public user data pointer.
 #define GFX_GET_NODE_(data) \
 	(GFXListNode*)((char*)data - \
 		GFX_ALIGN_UP(sizeof(GFXWindowEvents), alignof(max_align_t)) - \
-		GFX_ALIGN_UP(sizeof(GFXListNode), \
-			GFX_MAX(alignof(GFXWindowEvents), alignof(max_align_t))))
+		GFX_ALIGN_UP(sizeof(GFXListNode), alignof(max_align_t)))
 
 // Retrieve the GFXWindowEvents* from a GFXListNode*.
 #define GFX_GET_EVENTS_(node) \
 	(GFXWindowEvents*)((char*)node + \
-		GFX_ALIGN_UP(sizeof(GFXListNode), \
-			GFX_MAX(alignof(GFXWindowEvents), alignof(max_align_t))))
+		GFX_ALIGN_UP(sizeof(GFXListNode), alignof(max_align_t)))
 
 // Retrieve the user data from a GFXWindowEvents*.
 #define GFX_GET_DATA_(events) \
@@ -511,11 +515,8 @@ GFX_API void* gfx_window_push_events(GFXWindow* window, GFXWindowEvents events,
 	GFXWindow_* win = (GFXWindow_*)window;
 
 	// Allocate memory for events and some data.
-	const size_t align =
-		GFX_MAX(alignof(GFXWindowEvents), alignof(max_align_t));
-
 	GFXListNode* node = malloc(
-		GFX_ALIGN_UP(sizeof(GFXListNode), align) +
+		GFX_ALIGN_UP(sizeof(GFXListNode), alignof(max_align_t)) +
 		GFX_ALIGN_UP(sizeof(GFXWindowEvents), alignof(max_align_t)) +
 		GFX_MAX(dataSize, 1)); // Minimum 1 byte, so we have a valid pointer.
 
