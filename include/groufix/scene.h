@@ -47,6 +47,57 @@ GFX_API const GFXNodeType gfx_root_node_type;
 
 
 /**
+ * Adds a child to the scene's root node.
+ * @param scene Cannot be NULL.
+ * @param child Cannot be NULL.
+ */
+static inline bool gfx_scene_add_child(GFXScene* scene, GFXNode* child)
+{
+	assert(scene != NULL);
+	assert(child != NULL);
+
+	return gfx_node_add_child(&scene->root, child);
+}
+
+/**
+ * Retrieves a child of a scene's root node.
+ * @param scene Cannot be NULL.
+ * @param index Must be < scene->root.children.items.size.
+ * @return Never NULL.
+ */
+static inline GFXNode* gfx_scene_get_child(GFXScene* scene, size_t index)
+{
+	assert(scene != NULL);
+	assert(index < scene->root.children.items.size);
+
+	return gfx_node_get_child(&scene->root, index);
+}
+
+/**
+ * Erases a child of a scene's root node, setting the child's parent to NULL.
+ * @param scene Cannot be NULL.
+ * @param index Must be < scene->root.children.items.size.
+ */
+static inline bool gfx_scene_erase_child(GFXScene* scene, size_t index)
+{
+	assert(scene != NULL);
+	assert(index < scene->root.children.items.size);
+
+	return gfx_node_erase_child(&scene->root, index);
+}
+
+/**
+ * Sets the process callback of a scene's root node.
+ * @param scene Cannot be NULL.
+ */
+static inline bool gfx_scene_set_process(GFXScene* scene, GFXFuncPropertyFn fn, intmax_t ctx)
+{
+	assert(scene != NULL);
+
+	return gfx_node_set_process(&scene->root, fn, ctx);
+}
+
+/**
  * Initializes a scene.
  * The object pointed to by scene cannot be moved or copied!
  * @param scene Cannot be NULL.

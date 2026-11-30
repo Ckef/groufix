@@ -186,6 +186,19 @@ static inline GFXNode* gfx_node_get_parent(GFXNode* node)
 }
 
 /**
+ * Adds a child to a node.
+ * @param node  Cannot be NULL.
+ * @param child Cannot be NULL.
+ */
+static inline bool gfx_node_add_child(GFXNode* node, GFXNode* child)
+{
+	assert(node != NULL);
+	assert(child != NULL);
+
+	return gfx_link_prop_set(&child->parent, &node->prop);
+}
+
+/**
  * Retrieves a child of a node.
  * @param node  Cannot be NULL.
  * @param index Must be < node->children.items.size.
@@ -197,6 +210,19 @@ static inline GFXNode* gfx_node_get_child(GFXNode* node, size_t index)
 	assert(index < node->children.items.size);
 
 	return (GFXNode*)gfx_list_prop_at(&node->children, index);
+}
+
+/**
+ * Erases a child of a node, setting the child's parent to NULL.
+ * @param node  Cannot be NULL.
+ * @param index Must be < node->children.items.size.
+ */
+static inline bool gfx_node_erase_child(GFXNode* node, size_t index)
+{
+	assert(node != NULL);
+	assert(index < node->children.items.size);
+
+	return gfx_list_prop_set(&node->children, NULL, index);
 }
 
 /**
