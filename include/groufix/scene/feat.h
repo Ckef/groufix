@@ -41,6 +41,18 @@ typedef struct GFXFeatureType
 
 	} alloc;
 
+
+	// Node linking.
+	struct
+	{
+		// Called when a feature is linked to a node.
+		void (*push)(void* feat, GFXNode* node);
+
+		// Called when a feature is unlinked from a node.
+		void (*pop)(void* feat, GFXNode* node);
+
+	} node;
+
 } GFXFeatureType;
 
 
@@ -49,11 +61,10 @@ typedef struct GFXFeatureType
  */
 typedef struct GFXFeature
 {
-	struct GFXFeature* next;
+	GFX_SUPPRESS(struct GFXFeature* next)
 
-	// Features don't need to point to their meta-type;
-	// features are not referencable as property.
-	// TODO: Or do we need the type? Do we even need a meta-type anyway tho?
+	// Meta-type of this feature, may not be NULL.
+	const GFXFeatureType* type;
 
 	// Enter scene callback.
 	void (*enter)(struct GFXFeature* feat, GFXNode* node, GFXNode* root);

@@ -72,11 +72,11 @@ typedef struct GFXNode
 	GFXFuncProperty leave;
 	GFXFuncProperty process;
 
-	// Linked features.
+	// Feature stack.
 	struct
 	{
 		GFXFeature*  first;
-		unsigned int processes; // #feature process callbacks.
+		unsigned int processes; // #features with process callback.
 
 	} feats;
 
@@ -283,19 +283,23 @@ GFX_API bool gfx_node_init(GFXNode* node, const char* name);
 GFX_API void gfx_node_clear(GFXNode* node);
 
 /**
- * Links a feature to a node, inserting it at the front.
+ * Pushes (links) a feature on top of the feature stack of a node.
  * The object pointed to by feat cannot be moved or copied while linked!
  * @param node Cannot be NULL.
- * @param feat Cannot be NULL, feat->next must be NULL.
+ * @param feat Cannot be NULL, must not be linked to a node already.
+ *
+ * The `type`, `enter`, `leave` and `process` fields of feat must be set.
  */
-GFX_API void gfx_node_link_feat(GFXNode* node, GFXFeature* feat);
+GFX_API void gfx_node_push_feat(GFXNode* node, GFXFeature* feat);
 
 /**
- * Unlinks a feature from its node.
+ * Pops (unlinks) the top-most feature from the feature stack of a node.
  * @param node Cannot be NULL.
- * @param feat Cannot be NULL, must be linked to node.
+ * @return The feature that was popped, NULL when no features linked.
+ *
+ * All features will be popped automatically when the node is cleared.
  */
-GFX_API void gfx_node_unlink_feat(GFXNode* node, GFXFeature* feat);
+GFX_API GFXFeature* gfx_node_pop_feat(GFXNode* node);
 
 
 /****************************

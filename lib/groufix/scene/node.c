@@ -67,9 +67,10 @@ static void gfx_node_set_scene_(GFXNode* node, GFXScene* scene)
 
 	if (node->scene != scene)
 	{
-		// Trigger leave callback before updating.
+		// Leave old scene.
 		if (node->scene != NULL)
 		{
+			// Trigger leave callback before updating.
 			GFX_NODE_CALLBACK_(node, leave, &node->scene->root);
 
 			// Remove from old scene.
@@ -77,16 +78,19 @@ static void gfx_node_set_scene_(GFXNode* node, GFXScene* scene)
 				gfx_scene_remove_node_(node->scene, node);
 		}
 
-		// Add to new scene.
-		if (scene != NULL && GFX_NODE_HAS_PROCESS_(node))
-			gfx_scene_add_node_(scene, node);
-
 		// Set node's scene pointer.
 		node->scene = scene;
 
-		// Trigger enter callback after updating.
+		// Enter new scene.
 		if (scene != NULL)
+		{
+			// Add to new scene.
+			if (GFX_NODE_HAS_PROCESS_(node))
+				gfx_scene_add_node_(scene, node);
+
+			// Trigger enter callback after updating.
 			GFX_NODE_CALLBACK_(node, enter, &scene->root);
+		}
 	}
 }
 
@@ -491,6 +495,9 @@ GFX_API void gfx_node_clear(GFXNode* node)
 		gfx_node_set_parent(child, NULL);
 	}
 
+	// Pop all features.
+	while (gfx_node_pop_feat(node) != NULL);
+
 	// Clear all other things.
 	gfx_string_prop_clear(&node->name);
 	gfx_dict_clear(&node->properties);
@@ -500,13 +507,14 @@ GFX_API void gfx_node_clear(GFXNode* node)
 }
 
 /****************************/
-GFX_API void gfx_node_link_feat(GFXNode* node, GFXFeature* feat)
+GFX_API void gfx_node_push_feat(GFXNode* node, GFXFeature* feat)
 {
 	assert(node != NULL);
 	assert(feat != NULL);
-	assert(feat->next == NULL);
+	assert(feat->type != NULL);
 
 	GFXScene* scene = node->scene;
+	const GFXFeatureType* type = feat->type;
 	const bool hadProcess = GFX_NODE_HAS_PROCESS_(node);
 
 	// Link the feature into the node.
@@ -516,6 +524,11 @@ GFX_API void gfx_node_link_feat(GFXNode* node, GFXFeature* feat)
 	// Increase processes count.
 	if (feat->process != NULL)
 		++node->feats.processes;
+
+	// Trigger the push callback of the feature's type.
+	// Do this BEFORE calling the feature's enter callback.
+	if (type->node.push != NULL)
+		type->node.push(feat, node);
 
 	if (scene != NULL)
 	{
@@ -531,30 +544,21 @@ GFX_API void gfx_node_link_feat(GFXNode* node, GFXFeature* feat)
 }
 
 /****************************/
-GFX_API void gfx_node_unlink_feat(GFXNode* node, GFXFeature* feat)
+GFX_API GFXFeature* gfx_node_pop_feat(GFXNode* node)
 {
 	assert(node != NULL);
-	assert(feat != NULL);
-	assert(node->feats.first != NULL);
+
+	// No linked features.
+	if (node->feats.first == NULL)
+		return NULL;
 
 	GFXScene* scene = node->scene;
+	GFXFeature* feat = node->feats.first;
+	const GFXFeatureType* type = feat->type;
 
 	// Unlink the feature from the node.
-	// Use a pointer-to-pointer for a tight loop.
-	for (
-		GFXFeature** f = &node->feats.first;
-		*f != NULL;
-		f = &(*f)->next)
-	{
-		if (*f == feat)
-		{
-			*f = feat->next;
-			break;
-		}
-	}
-
-	// Unset next pointer, feature can be linked again!
-	feat->next = NULL;
+	// feat->next is not reset, does not need to be set for next push!
+	node->feats.first = feat->next;
 
 	// Decrease processes count.
 	if (feat->process != NULL)
@@ -571,4 +575,11 @@ GFX_API void gfx_node_unlink_feat(GFXNode* node, GFXFeature* feat)
 		if (feat->process != NULL && !GFX_NODE_HAS_PROCESS_(node))
 			gfx_scene_remove_node_(scene, node);
 	}
+
+	// Trigger the pop callback of the feature's type.
+	// Do this AFTER calling the feature's leave callback.
+	if (type->node.pop != NULL)
+		type->node.pop(feat, node);
+
+	return feat;
 }
