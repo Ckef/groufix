@@ -6,6 +6,7 @@
  * www     : <www.vuzzel.nl>
  */
 
+#include "groufix/core/log.h"
 #include "groufix/scene/interop.h"
 #include <stdlib.h>
 #include <string.h>
@@ -71,7 +72,13 @@ bool gfx_scene_add_node_(GFXScene* scene, GFXNode* node)
 	{
 		// If it wasn't removed, add it to the list.
 		if (!gfx_vec_push(&scene->process.list, 1, &node))
+		{
+			gfx_log_fatal(
+				"Could not add a node to a scene's process list, "
+				"node will not be processed...");
+
 			return 0;
+		}
 	}
 
 	// Always set dirty, if we un-remove it could have been an old node.

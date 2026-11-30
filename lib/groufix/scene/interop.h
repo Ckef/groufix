@@ -50,6 +50,8 @@ void gfx_node_propagate_dirty_(GFXNode* node);
  * @param scene Cannot be NULL.
  * @param node  Cannot be NULL.
  * @return Zero when out of memory.
+ *
+ * Failure is considered fatal, node will not be processed.
  */
 bool gfx_scene_add_node_(GFXScene* scene, GFXNode* node);
 

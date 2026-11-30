@@ -6,7 +6,6 @@
  * www     : <www.vuzzel.nl>
  */
 
-#include "groufix/core/log.h"
 #include "groufix/scene/interop.h"
 
 
@@ -61,52 +60,34 @@ static void gfx_node_set_dirty_(GFXNode* node)
  * adding or removing it from its scene's process list.
  * Does nothing if node's scene is already set correctly.
  * @param node Cannot be NULL.
- * @return Zero when out of memory.
- *
- * Failure is considered fatal, node will not be processed.
  */
-static bool gfx_node_set_scene_(GFXNode* node, GFXScene* scene)
+static void gfx_node_set_scene_(GFXNode* node, GFXScene* scene)
 {
 	assert(node != NULL);
 
-	bool success = 1;
-
 	if (node->scene != scene)
 	{
-		// Trigger leave callback before updating & remove from old scene.
+		// Trigger leave callback before updating.
 		if (node->scene != NULL)
 		{
 			GFX_NODE_CALLBACK_(node, leave, &node->scene->root);
 
+			// Remove from old scene.
 			if (GFX_NODE_HAS_PROCESS_(node))
 				gfx_scene_remove_node_(node->scene, node);
 		}
 
 		// Add to new scene.
 		if (scene != NULL && GFX_NODE_HAS_PROCESS_(node))
-		{
-			// If we fail to add, nothing can be done.
-			if (!gfx_scene_add_node_(scene, node))
-			{
-				gfx_log_fatal(
-					"Could not add a node to a scene's process list, "
-					"node will not be processed...");
-
-				success = 0;
-			}
-		}
+			gfx_scene_add_node_(scene, node);
 
 		// Set node's scene pointer.
 		node->scene = scene;
 
 		// Trigger enter callback after updating.
 		if (scene != NULL)
-		{
 			GFX_NODE_CALLBACK_(node, enter, &scene->root);
-		}
 	}
-
-	return success;
 }
 
 /****************************
