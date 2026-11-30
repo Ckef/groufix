@@ -1,0 +1,102 @@
+/**
+ * This file is part of groufix.
+ * Copyright (c) Stef Velzel. All rights reserved.
+ *
+ * groufix : graphics engine produced by Stef Velzel.
+ * www     : <www.vuzzel.nl>
+ */
+
+
+#ifndef GFX_SCENE_FEAT_H
+#define GFX_SCENE_FEAT_H
+
+#include "groufix/def.h"
+
+
+/**
+ * Node declaration.
+ */
+typedef struct GFXNode GFXNode;
+
+
+/**
+ * Feature (of a node) meta-type definition.
+ */
+typedef struct GFXFeatureType
+{
+	// Name of the meta-type.
+	const char* name;
+
+
+	// Dynamic allocation.
+	struct
+	{
+		size_t size; // Size to allocate in bytes, 0 to disallow.
+
+		// Initializes a feature of this type.
+		bool (*init)(void* feat);
+
+		// Clears a feature of this type.
+		void (*clear)(void* feat);
+
+	} alloc;
+
+} GFXFeatureType;
+
+
+/**
+ * Feature (of a node) definition.
+ */
+typedef struct GFXFeature
+{
+	struct GFXFeature* next;
+
+	// Features don't need to point to their meta-type;
+	// features are not referencable as property.
+	// TODO: Or do we need the type? Do we even need a meta-type anyway tho?
+
+	// Enter scene callback.
+	void (*enter)(struct GFXFeature* feat, GFXNode* node, GFXNode* root);
+
+	// Leave scene callback.
+	void (*leave)(struct GFXFeature* feat, GFXNode* node, GFXNode* root);
+
+	// Process callback, may not be changed when linked to a node!
+	void (*process)(struct GFXFeature* feat, GFXNode* node, GFXNode* root);
+
+} GFXFeature;
+
+
+/****************************
+ * Dynamic (typed) feature operations.
+ ****************************/
+
+/**
+ * Initializes a feature from meta-type.
+ * The object pointed to by feat cannot be moved or copied!
+ * @param feat Cannot be NULL, must be >= type->alloc.size bytes.
+ */
+static inline bool gfx_feat_tinit(void* feat, const GFXFeatureType* type)
+{
+	assert(feat != NULL);
+	assert(type != NULL);
+
+	return (type->alloc.size > 0 && type->alloc.init) ?
+		type->alloc.init(feat) : 0;
+}
+
+/**
+ * Clears a feature from meta-type, invalidating the contents of `feat`.
+ * @param feat Cannot be NULL, must be >= type->alloc.size bytes.
+ */
+static inline void gfx_feat_tclear(void* feat, const GFXFeatureType* type)
+{
+	assert(feat != NULL);
+	assert(type != NULL);
+
+	if (type->alloc.size > 0 && type->alloc.clear)
+		type->alloc.clear(feat);
+}
+
+
+#endif

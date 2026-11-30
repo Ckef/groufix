@@ -63,9 +63,6 @@ bool gfx_scene_add_node_(GFXScene* scene, GFXNode* node)
 	assert(scene != NULL);
 	assert(node != NULL);
 
-	// Do nothing if we do not have a process callback.
-	if (node->process.fn == NULL) return 1;
-
 	// If removed, simply un-remove.
 	// The 'removed' dict might contain invalidated pointers, but if one of
 	// those happens to match the node we're inserting, there is no difference.
@@ -88,9 +85,6 @@ void gfx_scene_remove_node_(GFXScene* scene, GFXNode* node)
 {
 	assert(scene != NULL);
 	assert(node != NULL);
-
-	// If we do not have a process callback, it should already be removed.
-	if (node->process.fn == NULL) return;
 
 	// Simply add it to the 'removed' dict.
 	// The pointer we add to the dict might become invalidated afterwards.
@@ -272,10 +266,9 @@ GFX_API bool gfx_scene_process(GFXScene* scene)
 	// Read them from the copy.
 	const size_t size = scene->process.list.size; // May get modified!
 	GFXNode** node = scene->process.copy;
-	GFXProperty* arg = &scene->root.prop;
 
 	for (size_t i = 0; i < size; ++i, ++node)
-		gfx_func_prop_call(&(*node)->process, 1, &arg);
+		GFX_NODE_CALLBACK_(*node, process, &scene->root);
 
 	return 1;
 }

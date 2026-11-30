@@ -10,6 +10,7 @@
 #ifndef GFX_SCENE_INTEROP_H_
 #define GFX_SCENE_INTEROP_H_
 
+#include "groufix/scene/feat.h"
 #include "groufix/scene/node.h"
 #include "groufix/scene.h"
 
@@ -17,6 +18,25 @@
 /****************************
  * Scene tree management.
  ****************************/
+
+/**
+ * Calls a specific callback of a node and all its features.
+ * `node` and `root` arguments are both of type GFXNode*.
+ */
+#define GFX_NODE_CALLBACK_(node, cb, root) \
+	do { \
+		GFXProperty* arg = &(root)->prop; \
+		gfx_func_prop_call(&(node)->cb, 1, &arg); \
+		for ( \
+			GFXFeature* feat = (node)->feats.first; \
+			feat != NULL; \
+			feat = feat->next) \
+		{ \
+			if (feat->cb != NULL) \
+				feat->cb(feat, node, (GFXNode*)arg); \
+		} \
+	} while (0)
+
 
 /**
  * Recursively set the dirty flag of a node and its children.

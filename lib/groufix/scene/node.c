@@ -10,6 +10,11 @@
 #include "groufix/scene/interop.h"
 
 
+// Checks if a node has any process callbacks.
+#define GFX_NODE_HAS_PROCESS_(node) \
+	(node->process.fn != NULL || node->feats.processes > 0)
+
+
 /****************************
  * Checks whether or not setting a new parent of a node
  * will result in cycles in the node's tree.
@@ -71,14 +76,14 @@ static bool gfx_node_set_scene_(GFXNode* node, GFXScene* scene)
 		// Trigger leave callback before updating & remove from old scene.
 		if (node->scene != NULL)
 		{
-			GFXProperty* arg = &node->scene->root.prop;
-			gfx_func_prop_call(&node->leave, 1, &arg);
+			GFX_NODE_CALLBACK_(node, leave, &node->scene->root);
 
-			gfx_scene_remove_node_(node->scene, node);
+			if (GFX_NODE_HAS_PROCESS_(node))
+				gfx_scene_remove_node_(node->scene, node);
 		}
 
 		// Add to new scene.
-		if (scene != NULL)
+		if (scene != NULL && GFX_NODE_HAS_PROCESS_(node))
 		{
 			// If we fail to add, nothing can be done.
 			if (!gfx_scene_add_node_(scene, node))
@@ -97,8 +102,7 @@ static bool gfx_node_set_scene_(GFXNode* node, GFXScene* scene)
 		// Trigger enter callback after updating.
 		if (scene != NULL)
 		{
-			GFXProperty* arg = &scene->root.prop;
-			gfx_func_prop_call(&node->enter, 1, &arg);
+			GFX_NODE_CALLBACK_(node, enter, &scene->root);
 		}
 	}
 
@@ -323,21 +327,23 @@ static bool gfx_node_process_set_(GFXFuncProperty* prop, GFXFuncPropertyFn fn, i
 {
 	GFXNode* node = GFX_PROP_OBJ(prop, GFXNode, process);
 	GFXScene* scene = node->scene;
-
-	// Determine whether we remove or add a process callback.
-	const bool addFn = node->process.fn == NULL && fn != NULL;
-	const bool removeFn = node->process.fn != NULL && fn == NULL;
-
-	// To be removed from the current scene's process list.
-	if (scene != NULL && removeFn)
-		gfx_scene_remove_node_(scene, node);
+	const bool hadProcess = GFX_NODE_HAS_PROCESS_(node);
 
 	node->process.fn = fn;
 	node->process.ctx = ctx;
 
-	// To be added to the current scene's process list.
-	if (scene != NULL && addFn)
-		gfx_scene_add_node_(scene, node);
+	if (scene != NULL)
+	{
+		// Had no process callback but setting it now,
+		// add to the current scene's process list.
+		if (!hadProcess && fn != NULL)
+			gfx_scene_add_node_(scene, node);
+
+		// Had a process callback but no longer does,
+		// remove from the current scene's process list.
+		else if (hadProcess && !GFX_NODE_HAS_PROCESS_(node))
+			gfx_scene_remove_node_(scene, node);
+	}
 
 	return 1;
 }
@@ -449,6 +455,8 @@ GFX_API bool gfx_node_init(GFXNode* node, const char* name)
 	gfx_sdict_init(&node->properties);
 	node->scene = NULL;
 	node->type = GFX_NODE_TYPE;
+	node->feats.first = NULL;
+	node->feats.processes = 0;
 
 	gfx_link_prop(&node->parent, NULL, gfx_node_parent_set_);
 	gfx_list_prop_init(&node->children, gfx_node_children_set_);
@@ -508,4 +516,78 @@ GFX_API void gfx_node_clear(GFXNode* node)
 	gfx_list_prop_clear(&node->children);
 
 	// Leave all values, node is invalidated.
+}
+
+/****************************/
+GFX_API void gfx_node_link_feat(GFXNode* node, GFXFeature* feat)
+{
+	assert(node != NULL);
+	assert(feat != NULL);
+	assert(feat->next == NULL);
+
+	GFXScene* scene = node->scene;
+	const bool hadProcess = GFX_NODE_HAS_PROCESS_(node);
+
+	// Link the feature into the node.
+	feat->next = node->feats.first;
+	node->feats.first = feat;
+
+	// Increase processes count.
+	if (feat->process != NULL)
+		++node->feats.processes;
+
+	if (scene != NULL)
+	{
+		// Trigger this feature's enter callback if the node has a scene.
+		if (feat->enter != NULL)
+			feat->enter(feat, node, &scene->root);
+
+		// Node had no process callback but setting it now,
+		// add to the current scene's process list.
+		if (!hadProcess && feat->process != NULL)
+			gfx_scene_add_node_(scene, node);
+	}
+}
+
+/****************************/
+GFX_API void gfx_node_unlink_feat(GFXNode* node, GFXFeature* feat)
+{
+	assert(node != NULL);
+	assert(feat != NULL);
+	assert(node->feats.first != NULL);
+
+	GFXScene* scene = node->scene;
+
+	// Unlink the feature from the node.
+	// Use a pointer-to-pointer for a tight loop.
+	for (
+		GFXFeature** f = &node->feats.first;
+		*f != NULL;
+		f = &(*f)->next)
+	{
+		if (*f == feat)
+		{
+			*f = feat->next;
+			break;
+		}
+	}
+
+	// Unset next pointer, feature can be linked again!
+	feat->next = NULL;
+
+	// Decrease processes count.
+	if (feat->process != NULL)
+		--node->feats.processes;
+
+	if (scene != NULL)
+	{
+		// Trigger this feature's leave callback if the node has a scene.
+		if (feat->leave != NULL)
+			feat->leave(feat, node, &scene->root);
+
+		// Node had a process callback but no longer does,
+		// remove from the current scene's process list.
+		if (feat->process != NULL && !GFX_NODE_HAS_PROCESS_(node))
+			gfx_scene_remove_node_(scene, node);
+	}
 }

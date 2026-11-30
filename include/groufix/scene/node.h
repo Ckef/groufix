@@ -11,6 +11,7 @@
 #define GFX_SCENE_NODE_H
 
 #include "groufix/containers/dict.h"
+#include "groufix/scene/feat.h"
 #include "groufix/scene/props.h"
 #include "groufix/def.h"
 
@@ -70,6 +71,15 @@ typedef struct GFXNode
 	GFXFuncProperty enter;
 	GFXFuncProperty leave;
 	GFXFuncProperty process;
+
+	// Linked features.
+	struct
+	{
+		GFXFeature*  first;
+		unsigned int processes; // #feature process callbacks.
+
+	} feats;
+
 
 	// Tree depth.
 	struct
@@ -271,6 +281,21 @@ GFX_API bool gfx_node_init(GFXNode* node, const char* name);
  * @param node Cannot be NULL.
  */
 GFX_API void gfx_node_clear(GFXNode* node);
+
+/**
+ * Links a feature to a node, inserting it at the front.
+ * The object pointed to by feat cannot be moved or copied while linked!
+ * @param node Cannot be NULL.
+ * @param feat Cannot be NULL, feat->next must be NULL.
+ */
+GFX_API void gfx_node_link_feat(GFXNode* node, GFXFeature* feat);
+
+/**
+ * Unlinks a feature from its node.
+ * @param node Cannot be NULL.
+ * @param feat Cannot be NULL, must be linked to node.
+ */
+GFX_API void gfx_node_unlink_feat(GFXNode* node, GFXFeature* feat);
 
 
 /****************************
