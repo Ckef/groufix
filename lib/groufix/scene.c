@@ -272,11 +272,10 @@ GFX_API bool gfx_scene_process(GFXScene* scene)
 	// Process all nodes in order.
 	// Read them from the copy.
 	const size_t size = scene->process.list.size; // May get modified!
-	GFXNode** pnode = scene->process.copy;
 
-	for (size_t i = 0; i < size; ++i, ++pnode)
+	for (size_t i = 0; i < size; ++i)
 	{
-		GFXNode* node = *pnode;
+		GFXNode* node = scene->process.copy[i];
 		GFX_NODE_CALLBACK_(node, process, &scene->root);
 	}
 
