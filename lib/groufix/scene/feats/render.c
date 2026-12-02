@@ -118,11 +118,8 @@ static void gfx_render_feat_type_pop_(void* feat, GFXNode* node)
 	rFeat->mglobal = NULL;
 
 	// Undo dirty flag proxy.
-	if (rFeat->dirty.forward != NULL)
-	{
-		gfx_node_set(node, (GFXProperty*)rFeat->dirty.forward, "dirty");
-		rFeat->dirty.forward = NULL;
-	}
+	gfx_node_set(node, (GFXProperty*)rFeat->dirty.forward, "dirty");
+	rFeat->dirty.forward = NULL;
 }
 
 
