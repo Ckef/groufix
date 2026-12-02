@@ -27,6 +27,9 @@ typedef struct GFXFeatureType
 	// Name of the meta-type.
 	const char* name;
 
+	// Type this inherits from.
+	const struct GFXFeatureType* inherits;
+
 
 	// Dynamic allocation.
 	struct
