@@ -276,7 +276,7 @@ GFX_API bool gfx_scene_process(GFXScene* scene)
 	for (size_t i = 0; i < size; ++i)
 	{
 		GFXNode* node = scene->process.copy[i];
-		GFX_NODE_CALLBACK_(node, process, &scene->root);
+		GFX_NODE_CALLBACK_(node, process, scene);
 	}
 
 	return 1;

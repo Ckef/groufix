@@ -21,11 +21,11 @@
 
 /**
  * Calls a specific callback of a node and all its features.
- * `node` and `root` arguments are both of type GFXNode*.
+ * `node` is of type GFXNode* and `scene` is of type GFXScene*.
  */
-#define GFX_NODE_CALLBACK_(node, cb, root) \
+#define GFX_NODE_CALLBACK_(node, cb, scene) \
 	do { \
-		GFXProperty* arg = &(root)->prop; \
+		GFXProperty* arg = &(scene)->root.prop; \
 		gfx_func_prop_call(&(node)->cb, 1, &arg); \
 		for ( \
 			GFXFeature* feat = (node)->feats.first; \
@@ -33,7 +33,7 @@
 			feat = feat->next) \
 		{ \
 			if (feat->cb != NULL) \
-				feat->cb(feat, node, (GFXNode*)arg); \
+				feat->cb(feat, node, scene); \
 		} \
 	} while (0)
 

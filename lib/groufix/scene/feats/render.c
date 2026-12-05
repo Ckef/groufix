@@ -13,7 +13,7 @@
 /****************************
  * GFXRenderFeature implementation of the process callback.
  */
-static void gfx_rfeat_process_(GFXFeature* feat, GFXNode* node, GFXNode* root)
+static void gfx_rfeat_process_(GFXFeature* feat, GFXNode* node, GFXScene* scene)
 {
 	// TODO: Implement.
 }
