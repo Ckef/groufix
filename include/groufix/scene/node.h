@@ -54,7 +54,7 @@ typedef struct GFXNode
 	GFXDict     properties; // Stores string : GFXProperty*.
 	GFXScene*   scene;
 
-	// Meta-type of this node.
+	// Meta-type of this node, may not be NULL.
 	const GFXNodeType* type;
 
 	// Identifier name string.

@@ -15,7 +15,27 @@
  */
 static void gfx_rfeat_process_(GFXFeature* feat, GFXNode* node, GFXScene* scene)
 {
-	// TODO: Implement.
+	GFXRenderFeature* rFeat = (GFXRenderFeature*)feat;
+
+	// Call updater if flagged dirty.
+	if (rFeat->dirty.value)
+	{
+		if (
+			rFeat->render.list != NULL && rFeat->render.ind != 0 &&
+			rFeat->mglobal != NULL && rFeat->update != NULL)
+		{
+			// Get cull list element data & mglobal value.
+			void* elem =
+				gfx_cull_list_get(rFeat->render.list, rFeat->render.ind);
+			const float* value =
+				gfx_value_prop_get(rFeat->mglobal);
+
+			rFeat->update(rFeat->render.list, elem, value);
+		}
+
+		// Reset own dirty flag.
+		rFeat->dirty.value = 0;
+	}
 }
 
 /****************************
@@ -155,14 +175,10 @@ GFX_API void gfx_rfeat_init(GFXRenderFeature* feat)
 		.process = gfx_rfeat_process_
 	};
 
-	// Initialize render data.
-	feat->pass = NULL;
-	feat->technique = NULL;
-	feat->primitive = NULL;
-	gfx_vec_init(&feat->sets, sizeof(GFXSet*));
-
-	feat->state = NULL;
 	feat->mglobal = NULL;
+	feat->update = NULL;
+	feat->render.list = NULL;
+	feat->render.ind = 0;
 
 	// Initialize dirty flag (proxy) property.
 	gfx_bool_prop(
@@ -179,7 +195,7 @@ GFX_API void gfx_rfeat_clear(GFXRenderFeature* feat)
 {
 	assert(feat != NULL);
 
-	gfx_vec_clear(&feat->sets);
+	// TODO: Probably erase itself from the cull list?
 
 	// Leave all values, feat is invalidated.
 }

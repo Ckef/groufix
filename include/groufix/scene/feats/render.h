@@ -10,8 +10,7 @@
 #ifndef GFX_SCENE_FEATS_RENDER_H
 #define GFX_SCENE_FEATS_RENDER_H
 
-#include "groufix/containers/vec.h"
-#include "groufix/core/renderer.h"
+#include "groufix/drawers/lists.h"
 #include "groufix/scene/feat.h"
 #include "groufix/scene/props.h"
 #include "groufix/def.h"
@@ -24,16 +23,20 @@ typedef struct GFXRenderFeature
 {
 	GFXFeature base;
 
-	// Render data.
-	GFXPass*      pass;
-	GFXTechnique* technique;
-	GFXPrimitive* primitive;
-	GFXVec        sets; // Stores GFXSet*.
-
-	const GFXRenderState* state;
-
 	// Node mglobal.
 	GFXValueProperty* mglobal;
+
+	// mglobal updater.
+	void (*update)(GFXCullList*, void*, const float*);
+
+
+	// Render data.
+	struct
+	{
+		GFXCullList* list;
+		GFXCullInd   ind;
+
+	} render;
 
 	// Dirty flag proxy.
 	struct
