@@ -10,6 +10,7 @@
 #ifndef GFX_SCENE_FEATS_RENDER_H
 #define GFX_SCENE_FEATS_RENDER_H
 
+#include "groufix/core/renderer.h"
 #include "groufix/drawers/lists.h"
 #include "groufix/scene/feat.h"
 #include "groufix/scene/props.h"
@@ -65,10 +66,53 @@ GFX_API const GFXFeatureType gfx_render_feat_type;
 GFX_API void gfx_rfeat_init(GFXRenderFeature* feat);
 
 /**
- * Clears a render feature, invalidating the contents of `feat`.
- * @param feat Cannot be NULL, must not be linked to a node.
+ * Clears the content of a render feature.
+ * Erases any currently held cull list element.
+ * Must be unlinked from any node manually, may be done after clearing.
+ * @param feat Cannot be NULL.
  */
 GFX_API void gfx_rfeat_clear(GFXRenderFeature* feat);
+
+/**
+ * TODO: Possibly somehow do this dynamically?
+ * Reference a new element of a cull (not render!) list at a render feature.
+ * Will first clear, erasing any currently held cull list element.
+ * @param feat   Cannot be NULL.
+ * @param update Cannot be NULL.
+ * @return Non-zero on success.
+ * @see gfx_cull_list_add.
+ */
+GFX_API bool gfx_rfeat_list(GFXRenderFeature* feat,
+                            GFXCullList* list, const void* elem,
+                            void (*update)(GFXCullList*, void*, const float*),
+                            bool visible);
+
+/**
+ * Reference a new element of a render list at a render feature.
+ * MUST be used for render lists, cannot use gfx_rfeat_list!
+ * @see gfx_rfeat_list.
+ * @see gfx_render_list_add.
+ */
+GFX_API bool gfx_rfeat_render_list(GFXRenderFeature* feat,
+                                   GFXRenderList* list, const void* elem,
+                                   const GFXRenderable* renderable,
+                                   size_t numSets, GFXSet** sets,
+                                   size_t numDynamics, const uint32_t* offsets,
+                                   uint32_t pushSize, const void* push,
+                                   void (*update)(GFXCullList*, void*, const float*),
+                                   bool visible);
+
+/**
+ * Reference a new element of a render list at a render feature.
+ * Pushes the global transform matrix to the first bytes of the push range.
+ * @see gfx_rfeat_render_list.
+ */
+GFX_API bool gfx_rfeat_render_list_push(GFXRenderFeature* feat,
+                                        GFXRenderList* list, const void* elem,
+                                        const GFXRenderable* renderable,
+                                        size_t numSets, GFXSet** sets,
+                                        size_t numDynamics, const uint32_t* offsets,
+                                        bool visible);
 
 
 #endif

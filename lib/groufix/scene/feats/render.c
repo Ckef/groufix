@@ -20,9 +20,8 @@ static void gfx_rfeat_process_(GFXFeature* feat, GFXNode* node, GFXScene* scene)
 	// Call updater if flagged dirty.
 	if (rFeat->dirty.value)
 	{
-		if (
-			rFeat->render.list != NULL && rFeat->render.ind != 0 &&
-			rFeat->mglobal != NULL && rFeat->update != NULL)
+		// `render.ind` indicates `render.list` and `update` are set as well.
+		if (rFeat->render.ind != 0 && rFeat->mglobal != NULL)
 		{
 			// Get cull list element data & mglobal value.
 			void* elem =
@@ -119,7 +118,9 @@ static void gfx_render_feat_type_push_(void* feat, GFXNode* node)
 		mglobal->prop.type == GFX_PROP_FLOAT &&
 		mglobal->count == 16)
 	{
+		// Also flag dirty, new values to update with.
 		rFeat->mglobal = mglobal;
+		rFeat->dirty.value = 1;
 	}
 
 	// Insert a proxy in front of node's dirty flag.
@@ -195,7 +196,111 @@ GFX_API void gfx_rfeat_clear(GFXRenderFeature* feat)
 {
 	assert(feat != NULL);
 
-	// TODO: Probably erase itself from the cull list?
+	// Erase any currently held cull list element.
+	if (feat->render.ind != 0)
+	{
+		gfx_cull_list_erase(feat->render.list, feat->render.ind);
+		feat->render.list = NULL;
+		feat->render.ind = 0;
+		feat->update = NULL;
+	}
+}
 
-	// Leave all values, feat is invalidated.
+/****************************/
+GFX_API bool gfx_rfeat_list(GFXRenderFeature* feat,
+                            GFXCullList* list, const void* elem,
+                            void (*update)(GFXCullList*, void*, const float*),
+                            bool visible)
+{
+	assert(feat != NULL);
+	assert(list != NULL);
+	assert(update != NULL);
+
+	// First clear the feature.
+	gfx_rfeat_clear(feat);
+
+	// Then add a new cull list element.
+	GFXCullInd ind = gfx_cull_list_add(list, elem, visible);
+	if (ind == 0) return 0;
+
+	feat->render.list = list;
+	feat->render.ind = ind;
+	feat->update = update;
+
+	// Flag dirty, not yet updated.
+	feat->dirty.value = 1;
+
+	return 1;
+}
+
+/****************************/
+GFX_API bool gfx_rfeat_render_list(GFXRenderFeature* feat,
+                                   GFXRenderList* list, const void* elem,
+                                   const GFXRenderable* renderable,
+                                   size_t numSets, GFXSet** sets,
+                                   size_t numDynamics, const uint32_t* offsets,
+                                   uint32_t pushSize, const void* push,
+                                   void (*update)(GFXCullList*, void*, const float*),
+                                   bool visible)
+{
+	// Relies on gfx_render_list_add for most asserts.
+
+	assert(feat != NULL);
+	assert(list != NULL);
+	assert(update != NULL);
+
+	// First clear the feature.
+	gfx_rfeat_clear(feat);
+
+	// Then add a new render list element.
+	GFXCullInd ind = gfx_render_list_add(
+		list, elem, renderable,
+		numSets, sets, numDynamics, offsets,
+		pushSize, push, visible);
+
+	if (ind == 0) return 0;
+
+	feat->render.list = &list->base.base;
+	feat->render.ind = ind;
+	feat->update = update;
+
+	// Flag dirty, not yet updated.
+	feat->dirty.value = 1;
+
+	return 1;
+}
+
+/****************************/
+GFX_API bool gfx_rfeat_render_list_push(GFXRenderFeature* feat,
+                                        GFXRenderList* list, const void* elem,
+                                        const GFXRenderable* renderable,
+                                        size_t numSets, GFXSet** sets,
+                                        size_t numDynamics, const uint32_t* offsets,
+                                        bool visible)
+{
+	// Relies on gfx_render_list_add for most asserts.
+
+	assert(feat != NULL);
+	assert(list != NULL);
+
+	// First clear the feature.
+	gfx_rfeat_clear(feat);
+
+	// Then add a new render list element.
+	GFXCullInd ind = gfx_render_list_add(
+		list, elem, renderable,
+		numSets, sets, numDynamics, offsets,
+		0, NULL, visible);
+
+	if (ind == 0) return 0;
+
+	feat->render.list = &list->base.base;
+	feat->render.ind = ind;
+
+	// TODO: Define update function that uses the push range.
+
+	// Flag dirty, not yet updated.
+	feat->dirty.value = 1;
+
+	return 1;
 }
