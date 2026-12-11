@@ -47,7 +47,7 @@ static const float* gfx_node_get_parent_mglobal_(GFXNode* node)
  */
 static bool gfx_snode_dirty_set_(GFXValueProperty* prop, const void* values)
 {
-	GFXSpatialNode* node = GFX_PROP_OBJ(prop, GFXSpatialNode, dirty.prop);
+	GFXSpatialNode* node = GFX_OBJ_FROM_FIELD(prop, GFXSpatialNode, dirty.prop);
 	const bool flag = *(const bool*)values;
 
 	// ONLY set the transform dirty flag if setting to 1.
@@ -64,7 +64,7 @@ static bool gfx_snode_dirty_set_(GFXValueProperty* prop, const void* values)
  */
 static const void* gfx_snode_dirty_get_(GFXValueProperty* prop)
 {
-	GFXSpatialNode* node = GFX_PROP_OBJ(prop, GFXSpatialNode, dirty.prop);
+	GFXSpatialNode* node = GFX_OBJ_FROM_FIELD(prop, GFXSpatialNode, dirty.prop);
 
 	// Only output the public dirty property.
 	// This way this and child nodes can use and reset the dirty flag
@@ -77,7 +77,7 @@ static const void* gfx_snode_dirty_get_(GFXValueProperty* prop)
  */
 static bool gfx_snode_mglobal_set_(GFXValueProperty* prop, const void* values)
 {
-	GFXSpatialNode* node = GFX_PROP_OBJ(prop, GFXSpatialNode, mglobal.prop);
+	GFXSpatialNode* node = GFX_OBJ_FROM_FIELD(prop, GFXSpatialNode, mglobal.prop);
 
 	// Update local transform matrix if values changed.
 	// Do not postpone this update to reduce matrix operations;
@@ -136,7 +136,7 @@ static bool gfx_snode_mglobal_set_(GFXValueProperty* prop, const void* values)
  */
 static const void* gfx_snode_mglobal_get_(GFXValueProperty* prop)
 {
-	GFXSpatialNode* node = GFX_PROP_OBJ(prop, GFXSpatialNode, mglobal.prop);
+	GFXSpatialNode* node = GFX_OBJ_FROM_FIELD(prop, GFXSpatialNode, mglobal.prop);
 
 	// Update global transform matrix if flagged as dirty.
 	if (node->mdirty)
@@ -176,7 +176,7 @@ static const void* gfx_snode_mglobal_get_(GFXValueProperty* prop)
  */
 static bool gfx_snode_mlocal_set_(GFXValueProperty* prop, const void* values)
 {
-	GFXSpatialNode* node = GFX_PROP_OBJ(prop, GFXSpatialNode, mlocal.prop);
+	GFXSpatialNode* node = GFX_OBJ_FROM_FIELD(prop, GFXSpatialNode, mlocal.prop);
 
 	// Compare stored & given values.
 	const bool equal = memcmp(
@@ -204,7 +204,7 @@ static bool gfx_snode_mlocal_set_(GFXValueProperty* prop, const void* values)
  */
 static const void* gfx_snode_mlocal_get_(GFXValueProperty* prop)
 {
-	GFXSpatialNode* node = GFX_PROP_OBJ(prop, GFXSpatialNode, mlocal.prop);
+	GFXSpatialNode* node = GFX_OBJ_FROM_FIELD(prop, GFXSpatialNode, mlocal.prop);
 
 	return node->mlocal.values;
 }

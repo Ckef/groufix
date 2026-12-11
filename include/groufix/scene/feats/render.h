@@ -60,11 +60,19 @@ GFX_API const GFXFeatureType gfx_render_feat_type;
 
 
 /**
- * TODO: Add functions to set enter/leave, to dynamically reference lists?
  * Initializes a render feature.
  * @param feat Cannot be NULL.
+ *
+ * The enter and leave callbacks can be used to dynamically reference
+ * a new element at a cull list (or derivatives thereof).
+ *
+ * feat->base.(enter|leave) may both be freely set after initialization.
+ * However, enter will not be triggered when its node has already entered
+ * and leave will not be triggered when its node has already left a scene.
  */
-GFX_API void gfx_rfeat_init(GFXRenderFeature* feat);
+GFX_API void gfx_rfeat_init(GFXRenderFeature* feat,
+                            void (*enter)(GFXFeature*, GFXNode*, GFXScene*),
+                            void (*leave)(GFXFeature*, GFXNode*, GFXScene*));
 
 /**
  * Clears the content of a render feature.
@@ -75,7 +83,6 @@ GFX_API void gfx_rfeat_init(GFXRenderFeature* feat);
 GFX_API void gfx_rfeat_clear(GFXRenderFeature* feat);
 
 /**
- * TODO: Possibly somehow do this dynamically?
  * Reference a new element of a cull (not render!) list at a render feature.
  * Will first clear, erasing any currently held cull list element.
  * @param feat   Cannot be NULL.
@@ -84,7 +91,7 @@ GFX_API void gfx_rfeat_clear(GFXRenderFeature* feat);
  * @see gfx_cull_list_add.
  *
  * 'update' takes list, the new element pointer from that list
- * and the 4x4 global transform matrix to update to.
+ * and the column-major 4x4 global transform matrix to update to.
  */
 GFX_API bool gfx_rfeat_list(GFXRenderFeature* feat,
                             GFXCullList* list, const void* elem,

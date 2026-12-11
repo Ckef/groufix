@@ -132,22 +132,6 @@ typedef struct GFXFuncProperty
 } GFXFuncProperty;
 
 
-/****************************
- * Property initialization and handling.
- ****************************/
-
-/**
- * Get pointer to an object from pointer to its property member.
- * Defined as follows:
- * struct Type { ... (GFXProperty|GFX*Property|...) prop; ... };
- * ...
- * struct Type obj;
- * assert(&obj == GFX_PROP_OBJ(&obj->prop, struct Type, prop))
- */
-#define GFX_PROP_OBJ(prop, type_, member_) \
-	((type_*)((const char*)(prop) - offsetof(type_, member_)))
-
-
 /**
  * Indexes a list property.
  * @param index Must be < prop->items.size.

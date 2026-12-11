@@ -147,6 +147,18 @@
 
 
 /**
+ * Get pointer to a struct from pointer to one of its member fields.
+ * Defined as follows:
+ * struct Type { ... FieldType member; ... };
+ * ...
+ * struct Type obj;
+ * assert(&obj == GFX_OBJ_FROM_FIELD(&obj->member, struct Type, member))
+ */
+#define GFX_OBJ_FROM_FIELD(node, type_, member_) \
+	((type_*)((char*)(node) - offsetof(type_, member_)))
+
+
+/**
  * Platform agnostic size_t print format.
  */
 #if defined (GFX_WIN32)

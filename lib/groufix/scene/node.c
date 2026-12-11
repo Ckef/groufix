@@ -151,7 +151,7 @@ void gfx_node_propagate_dirty_(GFXNode* node)
  */
 static bool gfx_node_name_set_(GFXStringProperty* prop, const char* str)
 {
-	GFXNode* node = GFX_PROP_OBJ(prop, GFXNode, name);
+	GFXNode* node = GFX_OBJ_FROM_FIELD(prop, GFXNode, name);
 
 	return gfx_string_prop_store(&node->name, str);
 }
@@ -161,7 +161,7 @@ static bool gfx_node_name_set_(GFXStringProperty* prop, const char* str)
  */
 static bool gfx_node_parent_set_(GFXLinkProperty* prop, GFXProperty* follow)
 {
-	GFXNode* node = GFX_PROP_OBJ(prop, GFXNode, parent);
+	GFXNode* node = GFX_OBJ_FROM_FIELD(prop, GFXNode, parent);
 	GFXNode* parent = (GFXNode*)follow;
 	const size_t currIndex = node->index.value;
 	GFXScene* newScene = NULL;
@@ -253,7 +253,7 @@ static bool gfx_node_parent_set_(GFXLinkProperty* prop, GFXProperty* follow)
  */
 static bool gfx_node_children_set_(GFXListProperty* prop, GFXProperty* item, size_t index)
 {
-	GFXNode* node = GFX_PROP_OBJ(prop, GFXNode, children);
+	GFXNode* node = GFX_OBJ_FROM_FIELD(prop, GFXNode, children);
 	GFXNode* child = (GFXNode*)item;
 
 	// Validate item is a node.
@@ -284,7 +284,7 @@ static bool gfx_node_children_set_(GFXListProperty* prop, GFXProperty* item, siz
  */
 static bool gfx_node_enter_set_(GFXFuncProperty* prop, GFXFuncPropertyFn fn, intmax_t ctx)
 {
-	GFXNode* node = GFX_PROP_OBJ(prop, GFXNode, enter);
+	GFXNode* node = GFX_OBJ_FROM_FIELD(prop, GFXNode, enter);
 
 	node->enter.fn = fn;
 	node->enter.ctx = ctx;
@@ -297,7 +297,7 @@ static bool gfx_node_enter_set_(GFXFuncProperty* prop, GFXFuncPropertyFn fn, int
  */
 static bool gfx_node_leave_set_(GFXFuncProperty* prop, GFXFuncPropertyFn fn, intmax_t ctx)
 {
-	GFXNode* node = GFX_PROP_OBJ(prop, GFXNode, leave);
+	GFXNode* node = GFX_OBJ_FROM_FIELD(prop, GFXNode, leave);
 
 	node->leave.fn = fn;
 	node->leave.ctx = ctx;
@@ -310,7 +310,7 @@ static bool gfx_node_leave_set_(GFXFuncProperty* prop, GFXFuncPropertyFn fn, int
  */
 static bool gfx_node_process_set_(GFXFuncProperty* prop, GFXFuncPropertyFn fn, intmax_t ctx)
 {
-	GFXNode* node = GFX_PROP_OBJ(prop, GFXNode, process);
+	GFXNode* node = GFX_OBJ_FROM_FIELD(prop, GFXNode, process);
 	GFXScene* scene = node->scene;
 	const bool hadProcess = GFX_NODE_HAS_PROCESS_(node);
 
@@ -338,7 +338,7 @@ static bool gfx_node_process_set_(GFXFuncProperty* prop, GFXFuncPropertyFn fn, i
  */
 static const void* gfx_node_depth_get_(GFXValueProperty* prop)
 {
-	GFXNode* node = GFX_PROP_OBJ(prop, GFXNode, depth.prop);
+	GFXNode* node = GFX_OBJ_FROM_FIELD(prop, GFXNode, depth.prop);
 
 	return &node->depth.value;
 }
@@ -348,7 +348,7 @@ static const void* gfx_node_depth_get_(GFXValueProperty* prop)
  */
 static bool gfx_node_index_set_(GFXValueProperty* prop, const void* values)
 {
-	GFXNode* node = GFX_PROP_OBJ(prop, GFXNode, index.prop);
+	GFXNode* node = GFX_OBJ_FROM_FIELD(prop, GFXNode, index.prop);
 	GFXNode* parent = gfx_node_get_parent(node);
 	const size_t to = *(const size_t*)values;
 	const size_t from = node->index.value;
@@ -389,7 +389,7 @@ static bool gfx_node_index_set_(GFXValueProperty* prop, const void* values)
  */
 static const void* gfx_node_index_get_(GFXValueProperty* prop)
 {
-	GFXNode* node = GFX_PROP_OBJ(prop, GFXNode, index.prop);
+	GFXNode* node = GFX_OBJ_FROM_FIELD(prop, GFXNode, index.prop);
 
 	return &node->index.value;
 }

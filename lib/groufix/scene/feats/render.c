@@ -57,7 +57,7 @@ static void gfx_rfeat_process_(GFXFeature* feat, GFXNode* node, GFXScene* scene)
  */
 static bool gfx_rfeat_dirty_set_(GFXValueProperty* prop, const void* values)
 {
-	GFXRenderFeature* feat = GFX_PROP_OBJ(prop, GFXRenderFeature, dirty.prop);
+	GFXRenderFeature* feat = GFX_OBJ_FROM_FIELD(prop, GFXRenderFeature, dirty.prop);
 	GFXValueProperty* forward = feat->dirty.forward;
 	const bool flag = *(const bool*)values;
 
@@ -84,7 +84,7 @@ static bool gfx_rfeat_dirty_set_(GFXValueProperty* prop, const void* values)
  */
 static const void* gfx_rfeat_dirty_get_(GFXValueProperty* prop)
 {
-	GFXRenderFeature* feat = GFX_PROP_OBJ(prop, GFXRenderFeature, dirty.prop);
+	GFXRenderFeature* feat = GFX_OBJ_FROM_FIELD(prop, GFXRenderFeature, dirty.prop);
 	GFXValueProperty* forward = feat->dirty.forward;
 
 	// Forward request.
@@ -105,7 +105,7 @@ static const void* gfx_rfeat_dirty_get_(GFXValueProperty* prop)
  */
 static bool gfx_render_feat_type_init_(void* feat)
 {
-	gfx_rfeat_init(feat);
+	gfx_rfeat_init(feat, NULL, NULL);
 	return 1;
 }
 
@@ -181,15 +181,17 @@ const GFXFeatureType gfx_render_feat_type =
 
 
 /****************************/
-GFX_API void gfx_rfeat_init(GFXRenderFeature* feat)
+GFX_API void gfx_rfeat_init(GFXRenderFeature* feat,
+                            void (*enter)(GFXFeature*, GFXNode*, GFXScene*),
+                            void (*leave)(GFXFeature*, GFXNode*, GFXScene*))
 {
 	assert(feat != NULL);
 
 	// Initialize feature.
 	feat->base = (GFXFeature){
 		.type = GFX_RENDER_FEAT_TYPE,
-		.enter = NULL,
-		.leave = NULL,
+		.enter = enter,
+		.leave = leave,
 		.process = gfx_rfeat_process_
 	};
 

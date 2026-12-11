@@ -12,10 +12,10 @@
 
 
 #define GFX_BUFFER_FROM_LIST_(node) \
-	GFX_LIST_ELEM(node, GFXBuffer_, list)
+	GFX_OBJ_FROM_FIELD(node, GFXBuffer_, list)
 
 #define GFX_IMAGE_FROM_LIST_(node) \
-	GFX_LIST_ELEM(node, GFXImage_, list)
+	GFX_OBJ_FROM_FIELD(node, GFXImage_, list)
 
 #define GFX_PRIMITIVE_FROM_BUFFER_(buff) \
 	((GFXPrimitive_*)((char*)(buff) - offsetof(GFXPrimitive_, buffer)))
