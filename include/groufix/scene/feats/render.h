@@ -60,6 +60,7 @@ GFX_API const GFXFeatureType gfx_render_feat_type;
 
 
 /**
+ * TODO: Add functions to set enter/leave, to dynamically reference lists?
  * Initializes a render feature.
  * @param feat Cannot be NULL.
  */

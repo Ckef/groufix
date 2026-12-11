@@ -234,6 +234,7 @@ const GFXNodeType gfx_spatial_node_type =
 
 	.alloc = {
 		.size = sizeof(GFXSpatialNode),
+		.align = alignof(GFXSpatialNode),
 		.init = gfx_spatial_node_type_init_,
 		.clear = gfx_spatial_node_type_clear_
 	}

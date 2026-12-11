@@ -152,6 +152,7 @@ const GFXFeatureType gfx_render_feat_type =
 
 	.alloc = {
 		.size = sizeof(GFXRenderFeature),
+		.align = alignof(GFXRenderFeature),
 		.init = gfx_render_feat_type_init_,
 		.clear = gfx_render_feat_type_clear_
 	},

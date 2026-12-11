@@ -122,6 +122,7 @@ const GFXNodeType gfx_root_node_type =
 
 	.alloc = {
 		.size = 0,
+		.align = 0,
 		.init = NULL,
 		.clear = NULL
 	}

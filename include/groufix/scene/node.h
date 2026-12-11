@@ -31,7 +31,8 @@ typedef struct GFXNodeType
 	// Dynamic allocation.
 	struct
 	{
-		size_t size; // Size to allocate in bytes, 0 to disallow.
+		size_t size;  // Size to allocate in bytes, 0 to disallow.
+		size_t align; // Must be <= size.
 
 		// Initializes a node of this type.
 		//  name Must be NULL-terminated or NULL for empty string.

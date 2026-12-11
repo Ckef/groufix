@@ -40,7 +40,8 @@ typedef struct GFXFeatureType
 	// Dynamic allocation.
 	struct
 	{
-		size_t size; // Size to allocate in bytes, 0 to disallow.
+		size_t size;  // Size to allocate in bytes, 0 to disallow.
+		size_t align; // Must be <= size.
 
 		// Initializes a feature of this type.
 		bool (*init)(void* feat);
