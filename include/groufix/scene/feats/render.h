@@ -82,6 +82,9 @@ GFX_API void gfx_rfeat_clear(GFXRenderFeature* feat);
  * @param update Cannot be NULL.
  * @return Non-zero on success.
  * @see gfx_cull_list_add.
+ *
+ * 'update' takes list, the new element pointer from that list
+ * and the 4x4 global transform matrix to update to.
  */
 GFX_API bool gfx_rfeat_list(GFXRenderFeature* feat,
                             GFXCullList* list, const void* elem,
@@ -106,6 +109,7 @@ GFX_API bool gfx_rfeat_render_list(GFXRenderFeature* feat,
 /**
  * Reference a new element of a render list at a render feature.
  * Pushes the global transform matrix to the first bytes of the push range.
+ * list->pushSize must be large enough to hold a 4x4 float matrix.
  * @see gfx_rfeat_render_list.
  */
 GFX_API bool gfx_rfeat_render_list_push(GFXRenderFeature* feat,

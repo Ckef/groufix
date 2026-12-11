@@ -420,6 +420,7 @@ const GFXNodeType gfx_node_type =
 	.alloc = {
 		.size = sizeof(GFXNode),
 		.align = alignof(GFXNode),
+
 		.init = gfx_node_type_init_,
 		.clear = gfx_node_type_clear_
 	}

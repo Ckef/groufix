@@ -8,7 +8,21 @@
 
 #include "groufix/scene/feats/render.h"
 #include "groufix/scene/node.h"
+#include <string.h>
 
+
+/****************************
+ * GFXRenderFeature push implementation of the updater.
+ */
+static void gfx_rfeat_push_update_(GFXCullList* list, void* elem, const float* value)
+{
+	GFXDrawList* dList = (GFXDrawList*)list;
+
+	// Simply set it, push range size guaranteed to be
+	// large enough by gfx_rfeat_render_list_push!
+	void* data = gfx_render_list_push_range(dList, elem);
+	memcpy(data, value, sizeof(float) * 16);
+}
 
 /****************************
  * GFXRenderFeature implementation of the process callback.
@@ -29,7 +43,8 @@ static void gfx_rfeat_process_(GFXFeature* feat, GFXNode* node, GFXScene* scene)
 			const float* value =
 				gfx_value_prop_get(rFeat->mglobal);
 
-			rFeat->update(rFeat->render.list, elem, value);
+			if (value != NULL)
+				rFeat->update(rFeat->render.list, elem, value);
 		}
 
 		// Reset own dirty flag.
@@ -153,6 +168,7 @@ const GFXFeatureType gfx_render_feat_type =
 	.alloc = {
 		.size = sizeof(GFXRenderFeature),
 		.align = alignof(GFXRenderFeature),
+
 		.init = gfx_render_feat_type_init_,
 		.clear = gfx_render_feat_type_clear_
 	},
@@ -283,6 +299,7 @@ GFX_API bool gfx_rfeat_render_list_push(GFXRenderFeature* feat,
 
 	assert(feat != NULL);
 	assert(list != NULL);
+	assert(list->pushSize >= sizeof(float) * 16);
 
 	// First clear the feature.
 	gfx_rfeat_clear(feat);
@@ -297,8 +314,7 @@ GFX_API bool gfx_rfeat_render_list_push(GFXRenderFeature* feat,
 
 	feat->render.list = &list->base.base;
 	feat->render.ind = ind;
-
-	// TODO: Define update function that uses the push range.
+	feat->update = gfx_rfeat_push_update_;
 
 	// Flag dirty, not yet updated.
 	feat->dirty.value = 1;
