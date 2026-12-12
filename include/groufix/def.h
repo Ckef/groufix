@@ -127,9 +127,9 @@
  * Describe member field as zero initialized in C++ mode.
  */
 #if defined (__cplusplus)
-	#define GFX_SUPPRESS(field) field = {};
+	#define GFX_SUPPRESS(member) member = {};
 #else
-	#define GFX_SUPPRESS(field) field;
+	#define GFX_SUPPRESS(member) member;
 #endif
 
 
@@ -149,13 +149,13 @@
 /**
  * Get pointer to a struct from pointer to one of its member fields.
  * Defined as follows:
- * struct Type { ... FieldType member; ... };
+ * struct Type { ... FieldType field; ... };
  * ...
  * struct Type obj;
- * assert(&obj == GFX_OBJ_FROM_FIELD(&obj->member, struct Type, member))
+ * assert(&obj == GFX_OBJ_FROM_FIELD(&obj->field, struct Type, field))
  */
-#define GFX_OBJ_FROM_FIELD(node, type_, member_) \
-	((type_*)((char*)(node) - offsetof(type_, member_)))
+#define GFX_OBJ_FROM_FIELD(ptr, type_, member_) \
+	((type_*)((char*)(ptr) - offsetof(type_, member_)))
 
 
 /**
