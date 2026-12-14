@@ -328,6 +328,18 @@ GFX_API GFXFeature* gfx_node_pop_feat(GFXNode* node);
  ****************************/
 
 /**
+ * Checks whether a given meta-type is the supertype of another.
+ * @return Non-zero if super is a non-NULL supertype of type OR type itself.
+ */
+static inline bool gfx_node_type_inherits(const GFXNodeType* type, const GFXNodeType* super)
+{
+	for (; type != NULL; type = type->inherits)
+		if (type == super) return 1;
+
+	return 0;
+}
+
+/**
  * Initializes a node from meta-type.
  * The object pointed to by node cannot be moved or copied!
  * @param node Cannot be NULL, must be >= type->alloc.size bytes.
@@ -353,6 +365,17 @@ static inline void gfx_node_tclear(void* node, const GFXNodeType* type)
 
 	if (type->alloc.size > 0 && type->alloc.clear)
 		type->alloc.clear(node, type);
+}
+
+/**
+ * Checks whether a node is a given meta-type.
+ * @return Non-zero if type is the type or a supertype of node.
+ */
+static inline bool gfx_node_tis(GFXNode* node, const GFXNodeType* type)
+{
+	assert(node != NULL);
+
+	return gfx_node_type_inherits(node->type, type);
 }
 
 

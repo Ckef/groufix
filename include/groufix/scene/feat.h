@@ -98,6 +98,18 @@ typedef struct GFXFeature
  ****************************/
 
 /**
+ * Checks whether a given meta-type is the supertype of another.
+ * @return Non-zero if super is a non-NULL supertype of type OR type itself.
+ */
+static inline bool gfx_feat_type_inherits(const GFXFeatureType* type, const GFXFeatureType* super)
+{
+	for (; type != NULL; type = type->inherits)
+		if (type == super) return 1;
+
+	return 0;
+}
+
+/**
  * Initializes a feature from meta-type.
  * The object pointed to by feat cannot be moved or copied!
  * @param feat Cannot be NULL, must be >= type->alloc.size bytes.
@@ -122,6 +134,17 @@ static inline void gfx_feat_tclear(void* feat, const GFXFeatureType* type)
 
 	if (type->alloc.size > 0 && type->alloc.clear)
 		type->alloc.clear(feat);
+}
+
+/**
+ * Checks whether a feature is a given meta-type.
+ * @return Non-zero if type is the type or a supertype of feat.
+ */
+static inline bool gfx_feat_tis(GFXFeature* feat, const GFXFeatureType* type)
+{
+	assert(feat != NULL);
+
+	return gfx_feat_type_inherits(feat->type, type);
 }
 
 
