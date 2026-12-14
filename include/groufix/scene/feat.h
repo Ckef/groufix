@@ -73,6 +73,9 @@ typedef struct GFXFeature
 {
 	GFX_SUPPRESS(struct GFXFeature* next)
 
+	GFX_SUPPRESS(bool dirty) // Node dirty flag.
+
+
 	// Meta-type of this feature, may not be NULL.
 	const GFXFeatureType* type;
 

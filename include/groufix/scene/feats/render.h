@@ -39,15 +39,6 @@ typedef struct GFXRenderFeature
 
 	} render;
 
-	// Dirty flag proxy.
-	struct
-	{
-		GFXValueProperty  prop;
-		GFXValueProperty* forward;
-		bool              value;
-
-	} dirty;
-
 } GFXRenderFeature;
 
 

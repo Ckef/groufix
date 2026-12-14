@@ -32,7 +32,7 @@ static void gfx_rfeat_process_(GFXFeature* feat, GFXNode* node, GFXScene* scene)
 	GFXRenderFeature* rFeat = (GFXRenderFeature*)feat;
 
 	// Call updater if flagged dirty.
-	if (rFeat->dirty.value)
+	if (rFeat->base.dirty)
 	{
 		// `render.ind` indicates `render.list` and `update` are set as well.
 		if (rFeat->render.ind != 0 && rFeat->mglobal != NULL)
@@ -48,56 +48,8 @@ static void gfx_rfeat_process_(GFXFeature* feat, GFXNode* node, GFXScene* scene)
 		}
 
 		// Reset own dirty flag.
-		rFeat->dirty.value = 0;
+		rFeat->base.dirty = 0;
 	}
-}
-
-/****************************
- * GFXRenderFeature.dirty.prop setter implementation.
- */
-static bool gfx_rfeat_dirty_set_(GFXValueProperty* prop, const void* values)
-{
-	GFXRenderFeature* feat = GFX_OBJ_FROM_FIELD(prop, GFXRenderFeature, dirty.prop);
-	GFXValueProperty* forward = feat->dirty.forward;
-	const bool flag = *(const bool*)values;
-
-	// Forward request.
-	// Do not do anything else on failure.
-	if (
-		forward != NULL &&
-		forward->prop.type == GFX_PROP_BOOL &&
-		forward->count == 1 &&
-		!gfx_value_prop_set(forward, values))
-	{
-		return 0;
-	}
-
-	// ONLY set own dirty flag if setting to 1.
-	// Updates should still happen when reset by the user.
-	if (flag) feat->dirty.value = flag;
-
-	return 1;
-}
-
-/****************************
- * GFXRenderFeature.dirty.prop getter implementation.
- */
-static const void* gfx_rfeat_dirty_get_(GFXValueProperty* prop)
-{
-	GFXRenderFeature* feat = GFX_OBJ_FROM_FIELD(prop, GFXRenderFeature, dirty.prop);
-	GFXValueProperty* forward = feat->dirty.forward;
-
-	// Forward request.
-	if (
-		forward != NULL &&
-		forward->prop.type == GFX_PROP_BOOL &&
-		forward->count == 1)
-	{
-		return gfx_value_prop_get(feat->dirty.forward);
-	}
-
-	// Return own if incompatible forward.
-	return &feat->dirty.value;
 }
 
 /****************************
@@ -133,14 +85,8 @@ static void gfx_render_feat_type_push_(void* feat, GFXNode* node)
 		mglobal->prop.type == GFX_PROP_FLOAT &&
 		mglobal->count == 16)
 	{
-		// Also flag dirty, new values to update with.
 		rFeat->mglobal = mglobal;
-		rFeat->dirty.value = 1;
 	}
-
-	// Insert a proxy in front of node's dirty flag.
-	rFeat->dirty.forward = (GFXValueProperty*)gfx_node_get(node, "dirty");
-	gfx_node_set(node, &rFeat->dirty.prop.prop, "dirty");
 }
 
 /****************************
@@ -152,10 +98,6 @@ static void gfx_render_feat_type_pop_(void* feat, GFXNode* node)
 
 	// Unset node mglobal.
 	rFeat->mglobal = NULL;
-
-	// Undo dirty flag proxy.
-	gfx_node_set(node, (GFXProperty*)rFeat->dirty.forward, "dirty");
-	rFeat->dirty.forward = NULL;
 }
 
 
@@ -199,15 +141,6 @@ GFX_API void gfx_rfeat_init(GFXRenderFeature* feat,
 	feat->update = NULL;
 	feat->render.list = NULL;
 	feat->render.ind = 0;
-
-	// Initialize dirty flag (proxy) property.
-	gfx_bool_prop(
-		&feat->dirty.prop, 1,
-		gfx_rfeat_dirty_set_,
-		gfx_rfeat_dirty_get_);
-
-	feat->dirty.forward = NULL;
-	feat->dirty.value = 0;
 }
 
 /****************************/
@@ -247,7 +180,7 @@ GFX_API bool gfx_rfeat_list(GFXRenderFeature* feat,
 	feat->update = update;
 
 	// Flag dirty, not yet updated.
-	feat->dirty.value = 1;
+	feat->base.dirty = 1;
 
 	return 1;
 }
@@ -284,7 +217,7 @@ GFX_API bool gfx_rfeat_render_list(GFXRenderFeature* feat,
 	feat->update = update;
 
 	// Flag dirty, not yet updated.
-	feat->dirty.value = 1;
+	feat->base.dirty = 1;
 
 	return 1;
 }
@@ -319,7 +252,7 @@ GFX_API bool gfx_rfeat_render_list_push(GFXRenderFeature* feat,
 	feat->update = gfx_rfeat_push_update_;
 
 	// Flag dirty, not yet updated.
-	feat->dirty.value = 1;
+	feat->base.dirty = 1;
 
 	return 1;
 }

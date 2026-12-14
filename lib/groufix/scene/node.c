@@ -53,6 +53,15 @@ static void gfx_node_set_dirty_(GFXNode* node)
 		const bool flag = 1;
 		gfx_value_prop_set(dirty, &flag);
 	}
+
+	// Then flag all of the node's features dirty.
+	for (
+		GFXFeature* feat = node->feats.first;
+		feat != NULL;
+		feat = feat->next)
+	{
+		feat->dirty = 1;
+	}
 }
 
 /****************************
@@ -520,7 +529,9 @@ GFX_API void gfx_node_push_feat(GFXNode* node, GFXFeature* feat)
 	const bool hadProcess = GFX_NODE_HAS_PROCESS_(node);
 
 	// Link the feature into the node.
+	// Always flag the feature as dirty on linkage.
 	feat->next = node->feats.first;
+	feat->dirty = 1;
 	node->feats.first = feat;
 
 	// Increase processes count.
@@ -559,7 +570,7 @@ GFX_API GFXFeature* gfx_node_pop_feat(GFXNode* node)
 	const GFXFeatureType* type = feat->type;
 
 	// Unlink the feature from the node.
-	// feat->next is not reset, does not need to be set for next push!
+	// feat->(next|dirty) are not reset, do not need to be set for next push!
 	node->feats.first = feat->next;
 
 	// Decrease processes count.

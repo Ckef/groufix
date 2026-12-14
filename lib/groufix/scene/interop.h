@@ -39,7 +39,7 @@
 
 
 /**
- * Recursively set the dirty flag of a node and its children.
+ * Recursively set the dirty flag of a node, its features and its children.
  * @param node Cannot be NULL.
  */
 void gfx_node_propagate_dirty_(GFXNode* node);
