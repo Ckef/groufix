@@ -328,8 +328,8 @@ GFX_API GFXFeature* gfx_node_pop_feat(GFXNode* node);
  ****************************/
 
 /**
- * Checks whether a given meta-type is the supertype of another.
- * @return Non-zero if super is a non-NULL supertype of type OR type itself.
+ * Checks whether a given meta-type is the super-type of another.
+ * @return Non-zero if super is a non-NULL super-type of type OR type itself.
  */
 static inline bool gfx_node_type_inherits(const GFXNodeType* type, const GFXNodeType* super)
 {
@@ -369,7 +369,7 @@ static inline void gfx_node_tclear(void* node, const GFXNodeType* type)
 
 /**
  * Checks whether a node is a given meta-type.
- * @return Non-zero if type is the type or a supertype of node.
+ * @return Non-zero if type is the type or a super-type of node.
  */
 static inline bool gfx_node_tis(GFXNode* node, const GFXNodeType* type)
 {

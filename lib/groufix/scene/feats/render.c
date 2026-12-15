@@ -12,6 +12,19 @@
 
 
 /****************************
+ * Cull list element definition.
+ */
+typedef struct GFXListElem_
+{
+	GFXCullList* list;
+	GFXCullInd   ind;
+
+	void (*update)(GFXCullList*, void*, const float*);
+
+} GFXListElem_;
+
+
+/****************************
  * GFXRenderFeature push implementation of the updater.
  */
 static void gfx_rfeat_push_update_(GFXCullList* list, void* elem, const float* value)
@@ -31,24 +44,42 @@ static void gfx_rfeat_process_(GFXFeature* feat, GFXNode* node, GFXScene* scene)
 {
 	GFXRenderFeature* rFeat = (GFXRenderFeature*)feat;
 
-	// Call updater if flagged dirty.
-	if (rFeat->base.dirty)
+	// Nothing to do if not flagged dirty.
+	// Otherwise, immediately reset own dirty flag.
+	if (!rFeat->base.dirty)
+		return;
+
+	rFeat->base.dirty = 0;
+
+	// If dirty, call the updater of all cull list references.
+	// We need both cull list elements and mglobal to update.
+	if (rFeat->render.count == 0 || rFeat->mglobal == NULL)
+		return;
+
+	// Get node mglobal's value.
+	const float* value = gfx_value_prop_get(rFeat->mglobal);
+	if (value == NULL)
+		return;
+
+	// Call all updaters.
+	if (rFeat->render.count == 1)
 	{
-		// `render.ind` indicates `render.list` and `update` are set as well.
-		if (rFeat->render.ind != 0 && rFeat->mglobal != NULL)
+		// Update single element.
+		void* elem = gfx_cull_list_get(
+			rFeat->render.list, rFeat->render.ind);
+		rFeat->render.update(
+			rFeat->render.list, elem, value);
+	}
+	else
+	{
+		// Update all multiple elements.
+		for (size_t i = 0; i < rFeat->render.multiple.size; ++i)
 		{
-			// Get cull list element data & mglobal value.
-			void* elem =
-				gfx_cull_list_get(rFeat->render.list, rFeat->render.ind);
-			const float* value =
-				gfx_value_prop_get(rFeat->mglobal);
+			GFXListElem_* lElem = gfx_vec_at(&rFeat->render.multiple, i);
 
-			if (value != NULL)
-				rFeat->update(rFeat->render.list, elem, value);
+			void* elem = gfx_cull_list_get(lElem->list, lElem->ind);
+			lElem->update(lElem->list, elem, value);
 		}
-
-		// Reset own dirty flag.
-		rFeat->base.dirty = 0;
 	}
 }
 
@@ -138,9 +169,7 @@ GFX_API void gfx_rfeat_init(GFXRenderFeature* feat,
 	};
 
 	feat->mglobal = NULL;
-	feat->update = NULL;
-	feat->render.list = NULL;
-	feat->render.ind = 0;
+	feat->render.count = 0;
 }
 
 /****************************/
@@ -148,14 +177,91 @@ GFX_API void gfx_rfeat_clear(GFXRenderFeature* feat)
 {
 	assert(feat != NULL);
 
-	// Erase any currently held cull list element.
-	if (feat->render.ind != 0)
+	// Erase all currently held cull list element.
+	if (feat->render.count == 1)
 	{
+		// Erase single element.
 		gfx_cull_list_erase(feat->render.list, feat->render.ind);
-		feat->render.list = NULL;
-		feat->render.ind = 0;
-		feat->update = NULL;
 	}
+
+	else if (feat->render.count > 1)
+	{
+		// Erase all multiple elements.
+		for (size_t i = 0; i < feat->render.multiple.size; ++i)
+		{
+			GFXListElem_* elem = gfx_vec_at(&feat->render.multiple, i);
+			gfx_cull_list_erase(elem->list, elem->ind);
+		}
+
+		gfx_vec_clear(&feat->render.multiple);
+	}
+
+	// Reset the render feature.
+	feat->render.count = 0;
+}
+
+/****************************
+ * References a new cull list element at the render feature.
+ * @param feat Cannot be NULL.
+ * @param elem Cannot be NULL.
+ * @return Zero on failure; cull list element erased from cull list!
+ */
+static bool gfx_rfeat_list_(GFXRenderFeature* feat, GFXListElem_* elem)
+{
+	assert(feat != NULL);
+	assert(elem != NULL);
+
+	// No elements stored yet.
+	if (feat->render.count == 0)
+	{
+		// Set a single element.
+		feat->render.size = 1;
+		feat->render.list = elem->list;
+		feat->render.ind = elem->ind;
+		feat->render.update = elem->update;
+	}
+
+	// Only a single element stored.
+	else if (feat->render.count == 1)
+	{
+		// Convert the single element to multiple elements.
+		GFXListElem_ elems[] = {{
+			.list = feat->render.list,
+			.ind = feat->render.ind,
+			.update = feat->render.update
+		},
+			*elem
+		};
+
+		// Initialize multiple elements.
+		GFXVec multiple;
+		gfx_vec_init(&multiple, sizeof(GFXListElem_));
+
+		if (!gfx_vec_push(&multiple, 2, elems))
+		{
+			gfx_vec_clear(&multiple);
+			goto erase;
+		}
+
+		// Set multiple elements.
+		feat->render.multiple = multiple;
+	}
+
+	// Multiple elements stored already.
+	// Simply add to the multiple elements.
+	else if (!gfx_vec_push(&feat->render.multiple, 1, elem))
+		goto erase;
+
+	// And flag dirty, new element not yet updated!
+	feat->base.dirty = 1;
+
+	return 1;
+
+
+	// Erase cull list element on failure.
+erase:
+	gfx_cull_list_erase(elem->list, elem->ind);
+	return 0;
 }
 
 /****************************/
@@ -168,21 +274,19 @@ GFX_API bool gfx_rfeat_list(GFXRenderFeature* feat,
 	assert(list != NULL);
 	assert(update != NULL);
 
-	// First clear the feature.
-	gfx_rfeat_clear(feat);
-
-	// Then add a new cull list element.
+	// First add a new cull list element.
 	GFXCullInd ind = gfx_cull_list_add(list, elem, visible);
 	if (ind == 0) return 0;
 
-	feat->render.list = list;
-	feat->render.ind = ind;
-	feat->update = update;
+	// Then reference it.
+	GFXListElem_ lElem = {
+		.list = list,
+		.ind = ind,
+		.update = update
+	};
 
-	// Flag dirty, not yet updated.
-	feat->base.dirty = 1;
-
-	return 1;
+	// Erases the cull list element on failure!
+	return gfx_rfeat_list_(feat, &lElem);
 }
 
 /****************************/
@@ -201,10 +305,7 @@ GFX_API bool gfx_rfeat_render_list(GFXRenderFeature* feat,
 	assert(list != NULL);
 	assert(update != NULL);
 
-	// First clear the feature.
-	gfx_rfeat_clear(feat);
-
-	// Then add a new render list element.
+	// First add a new render list element.
 	GFXCullInd ind = gfx_render_list_add(
 		list, elem, renderable,
 		numSets, sets, numDynamics, offsets,
@@ -212,14 +313,15 @@ GFX_API bool gfx_rfeat_render_list(GFXRenderFeature* feat,
 
 	if (ind == 0) return 0;
 
-	feat->render.list = &list->base.base;
-	feat->render.ind = ind;
-	feat->update = update;
+	// Then reference it.
+	GFXListElem_ lElem = {
+		.list = &list->base.base,
+		.ind = ind,
+		.update = update
+	};
 
-	// Flag dirty, not yet updated.
-	feat->base.dirty = 1;
-
-	return 1;
+	// Erases the cull list element on failure!
+	return gfx_rfeat_list_(feat, &lElem);
 }
 
 /****************************/
@@ -236,10 +338,7 @@ GFX_API bool gfx_rfeat_render_list_push(GFXRenderFeature* feat,
 	assert(list != NULL);
 	assert(list->pushSize >= sizeof(float) * 16);
 
-	// First clear the feature.
-	gfx_rfeat_clear(feat);
-
-	// Then add a new render list element.
+	// First add a new render list element.
 	GFXCullInd ind = gfx_render_list_add(
 		list, elem, renderable,
 		numSets, sets, numDynamics, offsets,
@@ -247,12 +346,32 @@ GFX_API bool gfx_rfeat_render_list_push(GFXRenderFeature* feat,
 
 	if (ind == 0) return 0;
 
-	feat->render.list = &list->base.base;
-	feat->render.ind = ind;
-	feat->update = gfx_rfeat_push_update_;
+	// Then reference it.
+	GFXListElem_ lElem = {
+		.list = &list->base.base,
+		.ind = ind,
+		.update = gfx_rfeat_push_update_
+	};
 
-	// Flag dirty, not yet updated.
-	feat->base.dirty = 1;
+	// Erases the cull list element on failure!
+	return gfx_rfeat_list_(feat, &lElem);
+}
 
-	return 1;
+/****************************/
+GFX_API void* gfx_rfeat_get(GFXRenderFeature* feat, size_t index)
+{
+	assert(feat != NULL);
+	assert(index < feat->render.count);
+
+	if (feat->render.count == 1)
+	{
+		// Get element data from single element.
+		return gfx_cull_list_get(feat->render.list, feat->render.ind);
+	}
+	else
+	{
+		// Get element data from one of multiple elements.
+		GFXListElem_* elem = gfx_vec_at(&feat->render.multiple, index);
+		return gfx_cull_list_get(elem->list, elem->ind);
+	}
 }

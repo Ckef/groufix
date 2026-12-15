@@ -98,8 +98,8 @@ typedef struct GFXFeature
  ****************************/
 
 /**
- * Checks whether a given meta-type is the supertype of another.
- * @return Non-zero if super is a non-NULL supertype of type OR type itself.
+ * Checks whether a given meta-type is the super-type of another.
+ * @return Non-zero if super is a non-NULL super-type of type OR type itself.
  */
 static inline bool gfx_feat_type_inherits(const GFXFeatureType* type, const GFXFeatureType* super)
 {
@@ -138,7 +138,7 @@ static inline void gfx_feat_tclear(void* feat, const GFXFeatureType* type)
 
 /**
  * Checks whether a feature is a given meta-type.
- * @return Non-zero if type is the type or a supertype of feat.
+ * @return Non-zero if type is the type or a super-type of feat.
  */
 static inline bool gfx_feat_tis(GFXFeature* feat, const GFXFeatureType* type)
 {

@@ -10,6 +10,7 @@
 #ifndef GFX_SCENE_FEATS_RENDER_H
 #define GFX_SCENE_FEATS_RENDER_H
 
+#include "groufix/containers/vec.h"
 #include "groufix/core/renderer.h"
 #include "groufix/drawers/lists.h"
 #include "groufix/scene/feat.h"
@@ -22,20 +23,25 @@
  */
 typedef struct GFXRenderFeature
 {
-	GFXFeature base;
-
-	// Node mglobal.
-	GFXValueProperty* mglobal;
-
-	// mglobal updater.
-	void (*update)(GFXCullList*, void*, const float*);
+	GFXFeature        base;
+	GFXValueProperty* mglobal; // Node mglobal.
 
 
-	// Render data.
-	struct
+	// Render data (cull list references).
+	union
 	{
-		GFXCullList* list;
-		GFXCullInd   ind;
+		size_t count;    // Number of cull list references.
+		GFXVec multiple; // Stores { GFXCullList*, GFXCullInd, update }.
+
+		GFX_UNION_ANONYMOUS(
+		{
+			size_t       size; // Same as GFXVec, 1 iff single.
+			GFXCullList* list;
+			GFXCullInd   ind;
+
+			void (*update)(GFXCullList*, void*, const float*);
+
+		}, single)
 
 	} render;
 
@@ -54,8 +60,8 @@ GFX_API const GFXFeatureType gfx_render_feat_type;
  * Initializes a render feature.
  * @param feat Cannot be NULL.
  *
- * The enter and leave callbacks can be used to dynamically reference
- * a new element at a cull list (or derivatives thereof).
+ * The enter and leave callbacks can be used to dynamically add
+ * a new cull list element (or derivatives thereof).
  *
  * feat->base.(enter|leave) may both be freely set after initialization.
  * However, enter will not be triggered when its node has already entered
@@ -67,15 +73,14 @@ GFX_API void gfx_rfeat_init(GFXRenderFeature* feat,
 
 /**
  * Clears the content of a render feature.
- * Erases any currently held cull list element.
+ * Erases all currently held cull list elements.
  * Must be unlinked from any node manually, may be done after clearing.
  * @param feat Cannot be NULL.
  */
 GFX_API void gfx_rfeat_clear(GFXRenderFeature* feat);
 
 /**
- * Reference a new element of a cull (not render!) list at a render feature.
- * Will first clear, erasing any currently held cull list element.
+ * Adds a new cull (not render!) list element to a render feature.
  * @param feat   Cannot be NULL.
  * @param update Cannot be NULL.
  * @return Non-zero on success.
@@ -90,7 +95,7 @@ GFX_API bool gfx_rfeat_list(GFXRenderFeature* feat,
                             bool visible);
 
 /**
- * Reference a new element of a render list at a render feature.
+ * Adds a new render list element to a render feature.
  * MUST be used for render lists, cannot use gfx_rfeat_list!
  * @see gfx_rfeat_list.
  * @see gfx_render_list_add.
@@ -105,7 +110,7 @@ GFX_API bool gfx_rfeat_render_list(GFXRenderFeature* feat,
                                    bool visible);
 
 /**
- * Reference a new element of a render list at a render feature.
+ * Adds a new render list element to a render feature.
  * Pushes the global transform matrix to the first bytes of the push range.
  * list->pushSize must be large enough to hold a 4x4 float matrix.
  * @see gfx_rfeat_render_list.
@@ -116,6 +121,14 @@ GFX_API bool gfx_rfeat_render_list_push(GFXRenderFeature* feat,
                                         size_t numSets, GFXSet** sets,
                                         size_t numDynamics, const uint32_t* offsets,
                                         bool visible);
+
+/**
+ * Retrieves element data from a cull list element stored at a render feature.
+ * All elements are accessible in the same order as they were added.
+ * @param index Must be < feat->render.count.
+ * @return Element data as returned by gfx_cull_list_get.
+ */
+GFX_API void* gfx_rfeat_get(GFXRenderFeature* feat, size_t index);
 
 
 #endif
