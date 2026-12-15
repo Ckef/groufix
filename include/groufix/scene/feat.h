@@ -56,7 +56,7 @@ typedef struct GFXFeatureType
 	struct
 	{
 		// Called when a feature is linked to a node.
-		void (*push)(void* feat, GFXNode* node);
+		bool (*push)(void* feat, GFXNode* node);
 
 		// Called when a feature is unlinked from a node.
 		void (*pop)(void* feat, GFXNode* node);

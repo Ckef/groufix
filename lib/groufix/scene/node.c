@@ -518,7 +518,7 @@ GFX_API void gfx_node_clear(GFXNode* node)
 }
 
 /****************************/
-GFX_API void gfx_node_push_feat(GFXNode* node, GFXFeature* feat)
+GFX_API bool gfx_node_push_feat(GFXNode* node, GFXFeature* feat)
 {
 	assert(node != NULL);
 	assert(feat != NULL);
@@ -534,14 +534,21 @@ GFX_API void gfx_node_push_feat(GFXNode* node, GFXFeature* feat)
 	feat->dirty = 1;
 	node->feats.first = feat;
 
-	// Increase processes count.
-	if (feat->process != NULL)
-		++node->feats.processes;
-
 	// Trigger the push callback of the feature's type.
 	// Do this BEFORE calling the feature's enter callback.
 	if (type->node.push != NULL)
-		type->node.push(feat, node);
+	{
+		if (!type->node.push(feat, node))
+		{
+			// If the push callback failed, undo.
+			node->feats.first = feat->next;
+			return 0;
+		}
+	}
+
+	// Increase processes count.
+	if (feat->process != NULL)
+		++node->feats.processes;
 
 	if (scene != NULL)
 	{
@@ -554,6 +561,8 @@ GFX_API void gfx_node_push_feat(GFXNode* node, GFXFeature* feat)
 		if (!hadProcess && feat->process != NULL)
 			gfx_scene_add_node_(scene, node);
 	}
+
+	return 1;
 }
 
 /****************************/

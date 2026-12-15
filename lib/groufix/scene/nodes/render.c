@@ -54,7 +54,13 @@ GFX_API bool gfx_rnode_init(GFXRenderNode* node, const char* name)
 
 	// Initialize render feature.
 	gfx_rfeat_init(&node->feat, NULL, NULL);
-	gfx_node_push_feat(&node->base.base, &node->feat.base);
+
+	if (!gfx_node_push_feat(&node->base.base, &node->feat.base))
+	{
+		gfx_rfeat_clear(&node->feat);
+		gfx_snode_clear(&node->base);
+		return 0;
+	}
 
 	return 1;
 }

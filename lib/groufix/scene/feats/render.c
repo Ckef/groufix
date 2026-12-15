@@ -103,7 +103,7 @@ static void gfx_render_feat_type_clear_(void* feat)
 /****************************
  * gfx_render_feat_type implementation of the node.push function.
  */
-static void gfx_render_feat_type_push_(void* feat, GFXNode* node)
+static bool gfx_render_feat_type_push_(void* feat, GFXNode* node)
 {
 	GFXRenderFeature* rFeat = feat;
 
@@ -118,6 +118,9 @@ static void gfx_render_feat_type_push_(void* feat, GFXNode* node)
 	{
 		rFeat->mglobal = mglobal;
 	}
+
+	// Always succeed.
+	return 1;
 }
 
 /****************************

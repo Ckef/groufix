@@ -308,10 +308,11 @@ GFX_API void gfx_node_clear(GFXNode* node);
  * The object pointed to by feat cannot be moved or copied while linked!
  * @param node Cannot be NULL.
  * @param feat Cannot be NULL, must not be linked to a node already.
+ * @return Non-zero on success.
  *
  * The `type`, `enter`, `leave` and `process` fields of feat must be set.
  */
-GFX_API void gfx_node_push_feat(GFXNode* node, GFXFeature* feat);
+GFX_API bool gfx_node_push_feat(GFXNode* node, GFXFeature* feat);
 
 /**
  * Pops (unlinks) the top-most feature from the feature stack of a node.
