@@ -6,6 +6,7 @@
  * www     : <www.vuzzel.nl>
  */
 
+#include "groufix/core/log.h"
 #include "groufix/scene/feats/render.h"
 #include "groufix/scene/node.h"
 #include <string.h>
@@ -44,31 +45,44 @@ static void gfx_rfeat_process_(GFXFeature* feat, GFXNode* node, GFXScene* scene)
 {
 	GFXRenderFeature* rFeat = (GFXRenderFeature*)feat;
 
+	const bool visible = rFeat->visible.new;
+	const bool visibleDirty = visible != rFeat->visible.old;
+
 	// Nothing to do if not flagged dirty.
-	// Otherwise, immediately reset own dirty flag.
-	if (!rFeat->base.dirty)
+	if (!rFeat->base.dirty && !visibleDirty)
 		return;
 
-	rFeat->base.dirty = 0;
+	// If invisible AND not becoming invisible, nothing to do.
+	if (!visible && !visibleDirty)
+		goto reset;
 
-	// If dirty, call the updater of all cull list references.
-	// We need both cull list elements and mglobal to update.
-	if (rFeat->render.count == 0 || rFeat->mglobal == NULL)
-		return;
+	// To update we need to traverse all cull list references.
+	// Nothing to do if there are no cull lists.
+	if (rFeat->render.count == 0)
+		goto reset;
 
-	// Get node mglobal's value.
-	const float* value = gfx_value_prop_get(rFeat->mglobal);
-	if (value == NULL)
-		return;
+	// Get node mglobal's value, rFeat->mglobal is guaranteed
+	// to be non-NULL by gfx_render_feat_type_push_!
+	// Do not actually update mglobal if not visible!
+	const float* pmglobal = (rFeat->base.dirty && visible) ?
+		gfx_value_prop_get(rFeat->mglobal) : NULL;
 
-	// Call all updaters.
+	if (pmglobal == NULL && !visibleDirty)
+		goto reset;
+
+	// Set visible & call all updaters.
 	if (rFeat->render.count == 1)
 	{
 		// Update single element.
-		void* elem = gfx_cull_list_get(
-			rFeat->render.list, rFeat->render.ind);
-		rFeat->render.update(
-			rFeat->render.list, elem, value);
+		if (visibleDirty)
+			gfx_cull_list_set_visible(
+				rFeat->render.list, rFeat->render.ind, visible);
+
+		if (pmglobal != NULL)
+			rFeat->render.update(
+				rFeat->render.list,
+				gfx_cull_list_get(rFeat->render.list, rFeat->render.ind),
+				pmglobal);
 	}
 	else
 	{
@@ -77,10 +91,49 @@ static void gfx_rfeat_process_(GFXFeature* feat, GFXNode* node, GFXScene* scene)
 		{
 			GFXListElem_* lElem = gfx_vec_at(&rFeat->render.multiple, i);
 
-			void* elem = gfx_cull_list_get(lElem->list, lElem->ind);
-			lElem->update(lElem->list, elem, value);
+			if (visibleDirty)
+				gfx_cull_list_set_visible(
+					lElem->list, lElem->ind, visible);
+
+			if (pmglobal != NULL)
+				lElem->update(
+					lElem->list,
+					gfx_cull_list_get(lElem->list, lElem->ind), pmglobal);
 		}
 	}
+
+	// Reset the dirty flags.
+reset:
+	rFeat->base.dirty = 0;
+	rFeat->visible.old = rFeat->visible.new;
+}
+
+/****************************
+ * GFXRenderFeature.visible.prop setter implementation.
+ */
+static bool gfx_rfeat_visible_set_(GFXValueProperty* prop, const void* values)
+{
+	GFXRenderFeature* feat = GFX_OBJ_FROM_FIELD(prop, GFXRenderFeature, visible.prop);
+	const bool flag = *(const bool*)values;
+
+	feat->visible.new = flag;
+
+	// Also flag the node mglobal dirty if becoming visible.
+	// We need to do this because we do not update mglobal when invisible!
+	if (flag && feat->visible.old != flag)
+		feat->base.dirty = 1;
+
+	return 1;
+}
+
+/****************************
+ * GFXRenderFeature.visible.prop getter implementation.
+ */
+static const void* gfx_rfeat_visible_get_(GFXValueProperty* prop)
+{
+	GFXRenderFeature* feat = GFX_OBJ_FROM_FIELD(prop, GFXRenderFeature, visible.prop);
+
+	return &feat->visible.new;
 }
 
 /****************************
@@ -108,18 +161,32 @@ static bool gfx_render_feat_type_push_(void* feat, GFXNode* node)
 	GFXRenderFeature* rFeat = feat;
 
 	// Get node mglobal.
+	// Fail if it's not there, as it renders the feature useless.
 	GFXValueProperty* mglobal =
 		(GFXValueProperty*)gfx_node_get(node, "mglobal");
 
 	if (
-		mglobal != NULL &&
-		mglobal->prop.type == GFX_PROP_FLOAT &&
-		mglobal->count == 16)
+		mglobal == NULL ||
+		mglobal->prop.type != GFX_PROP_FLOAT ||
+		mglobal->count != 16)
 	{
-		rFeat->mglobal = mglobal;
+		gfx_log_error(
+			"Could not link a render feature to a node, "
+			"node does not have a 4x4 float matrix as 'mglobal' property.");
+
+		return 0;
 	}
 
-	// Always succeed.
+	rFeat->mglobal = mglobal;
+
+	// Set node visible property.
+	if (gfx_node_get(node, "visible") == NULL)
+		gfx_node_set(node, &rFeat->visible.prop.prop, "visible");
+	else
+		gfx_log_warn(
+			"Could not set 'visible' property of a node, "
+			"render feature visibility will not be exposed by the node.");
+
 	return 1;
 }
 
@@ -132,6 +199,10 @@ static void gfx_render_feat_type_pop_(void* feat, GFXNode* node)
 
 	// Unset node mglobal.
 	rFeat->mglobal = NULL;
+
+	// Unset node visible property if set to this feat.
+	if (gfx_node_get(node, "visible") == &rFeat->visible.prop.prop)
+		gfx_node_set(node, NULL, "visible");
 }
 
 
@@ -173,6 +244,15 @@ GFX_API void gfx_rfeat_init(GFXRenderFeature* feat,
 
 	feat->mglobal = NULL;
 	feat->render.count = 0;
+
+	// Initialize visiblity property.
+	gfx_bool_prop(
+		&feat->visible.prop, 1,
+		gfx_rfeat_visible_set_,
+		gfx_rfeat_visible_get_);
+
+	feat->visible.new = 1; // Default to visible!
+	feat->visible.old = 1;
 }
 
 /****************************/
@@ -270,15 +350,14 @@ erase:
 /****************************/
 GFX_API bool gfx_rfeat_list(GFXRenderFeature* feat,
                             GFXCullList* list, const void* elem,
-                            void (*update)(GFXCullList*, void*, const float*),
-                            bool visible)
+                            void (*update)(GFXCullList*, void*, const float*))
 {
 	assert(feat != NULL);
 	assert(list != NULL);
 	assert(update != NULL);
 
 	// First add a new cull list element.
-	GFXCullInd ind = gfx_cull_list_add(list, elem, visible);
+	GFXCullInd ind = gfx_cull_list_add(list, elem, feat->visible.new);
 	if (ind == 0) return 0;
 
 	// Then reference it.
@@ -299,8 +378,7 @@ GFX_API bool gfx_rfeat_render_list(GFXRenderFeature* feat,
                                    size_t numSets, GFXSet** sets,
                                    size_t numDynamics, const uint32_t* offsets,
                                    uint32_t pushSize, const void* push,
-                                   void (*update)(GFXCullList*, void*, const float*),
-                                   bool visible)
+                                   void (*update)(GFXCullList*, void*, const float*))
 {
 	// Relies on gfx_render_list_add for most asserts.
 
@@ -312,7 +390,7 @@ GFX_API bool gfx_rfeat_render_list(GFXRenderFeature* feat,
 	GFXCullInd ind = gfx_render_list_add(
 		list, elem, renderable,
 		numSets, sets, numDynamics, offsets,
-		pushSize, push, visible);
+		pushSize, push, feat->visible.new);
 
 	if (ind == 0) return 0;
 
@@ -332,8 +410,7 @@ GFX_API bool gfx_rfeat_render_list_push(GFXRenderFeature* feat,
                                         GFXRenderList* list, const void* elem,
                                         const GFXRenderable* renderable,
                                         size_t numSets, GFXSet** sets,
-                                        size_t numDynamics, const uint32_t* offsets,
-                                        bool visible)
+                                        size_t numDynamics, const uint32_t* offsets)
 {
 	// Relies on gfx_render_list_add for most asserts.
 
@@ -345,7 +422,7 @@ GFX_API bool gfx_rfeat_render_list_push(GFXRenderFeature* feat,
 	GFXCullInd ind = gfx_render_list_add(
 		list, elem, renderable,
 		numSets, sets, numDynamics, offsets,
-		0, NULL, visible);
+		0, NULL, feat->visible.new);
 
 	if (ind == 0) return 0;
 

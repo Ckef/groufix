@@ -26,6 +26,16 @@ typedef struct GFXRenderFeature
 	GFXFeature        base;
 	GFXValueProperty* mglobal; // Node mglobal.
 
+	// Visibility.
+	struct
+	{
+		GFXValueProperty prop;
+
+		bool new;
+		bool old; // Set to new when updated.
+
+	} visible;
+
 
 	// Render data (cull list references).
 	union
@@ -55,6 +65,28 @@ typedef struct GFXRenderFeature
 
 GFX_API const GFXFeatureType gfx_render_feat_type;
 
+
+/**
+ * Sets the visibility of a render feature.
+ * @param feat Cannot be NULL.
+ */
+static inline bool gfx_rfeat_set_visible(GFXRenderFeature* feat, bool visible)
+{
+	assert(feat != NULL);
+
+	return gfx_value_prop_set(&feat->visible.prop, &visible);
+}
+
+/**
+ * Retrieves the visibility of a render feature.
+ * @param feat Cannot be NULL.
+ */
+static inline bool gfx_rfeat_get_visible(GFXRenderFeature* feat)
+{
+	assert(feat != NULL);
+
+	return feat->visible.new;
+}
 
 /**
  * Initializes a render feature.
@@ -91,8 +123,7 @@ GFX_API void gfx_rfeat_clear(GFXRenderFeature* feat);
  */
 GFX_API bool gfx_rfeat_list(GFXRenderFeature* feat,
                             GFXCullList* list, const void* elem,
-                            void (*update)(GFXCullList*, void*, const float*),
-                            bool visible);
+                            void (*update)(GFXCullList*, void*, const float*));
 
 /**
  * Adds a new render list element to a render feature.
@@ -106,8 +137,7 @@ GFX_API bool gfx_rfeat_render_list(GFXRenderFeature* feat,
                                    size_t numSets, GFXSet** sets,
                                    size_t numDynamics, const uint32_t* offsets,
                                    uint32_t pushSize, const void* push,
-                                   void (*update)(GFXCullList*, void*, const float*),
-                                   bool visible);
+                                   void (*update)(GFXCullList*, void*, const float*));
 
 /**
  * Adds a new render list element to a render feature.
@@ -119,8 +149,7 @@ GFX_API bool gfx_rfeat_render_list_push(GFXRenderFeature* feat,
                                         GFXRenderList* list, const void* elem,
                                         const GFXRenderable* renderable,
                                         size_t numSets, GFXSet** sets,
-                                        size_t numDynamics, const uint32_t* offsets,
-                                        bool visible);
+                                        size_t numDynamics, const uint32_t* offsets);
 
 /**
  * Retrieves element data from a cull list element stored at a render feature.
