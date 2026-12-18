@@ -139,22 +139,6 @@ static void gfx_node_propagate_(GFXNode* node)
 	}
 }
 
-/****************************/
-void gfx_node_propagate_dirty_(GFXNode* node)
-{
-	assert(node != NULL);
-
-	// Flag this node as dirty.
-	gfx_node_set_dirty_(node);
-
-	// Loop over all children & propagate.
-	for (size_t i = 0; i < node->children.items.size; ++i)
-	{
-		GFXNode* child = gfx_node_get_child(node, i);
-		gfx_node_propagate_dirty_(child);
-	}
-}
-
 /****************************
  * GFXNode.name setter implementation.
  */
@@ -604,4 +588,20 @@ GFX_API GFXFeature* gfx_node_pop_feat(GFXNode* node)
 		type->node.pop(feat, node);
 
 	return feat;
+}
+
+/****************************/
+GFX_API void gfx_node_propagate_dirty(GFXNode* node)
+{
+	assert(node != NULL);
+
+	// Flag this node as dirty.
+	gfx_node_set_dirty_(node);
+
+	// Loop over all children & propagate.
+	for (size_t i = 0; i < node->children.items.size; ++i)
+	{
+		GFXNode* child = gfx_node_get_child(node, i);
+		gfx_node_propagate_dirty(child);
+	}
 }

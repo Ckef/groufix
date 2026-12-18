@@ -39,12 +39,6 @@
 
 
 /**
- * Recursively set the dirty flag of a node, its features and its children.
- * @param node Cannot be NULL.
- */
-void gfx_node_propagate_dirty_(GFXNode* node);
-
-/**
  * Adds a node to a scene's process list.
  * Assumes node is not yet added to scene!
  * @param scene Cannot be NULL.

@@ -323,6 +323,16 @@ GFX_API bool gfx_node_push_feat(GFXNode* node, GFXFeature* feat);
  */
 GFX_API GFXFeature* gfx_node_pop_feat(GFXNode* node);
 
+/**
+ * Recursively flags all features of a node dirty and sets
+ * the "dirty" property of the node itself (if it exists) to true.
+ * @param node Cannot be NULL.
+ *
+ * This function can be used by derivative node types for any purpose.
+ * The base node type propagates dirty when it gets a new parent.
+ */
+GFX_API void gfx_node_propagate_dirty(GFXNode* node);
+
 
 /****************************
  * Dynamic (typed) node operations.

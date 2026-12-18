@@ -7,7 +7,6 @@
  */
 
 #include "groufix/scene/nodes/spatial.h"
-#include "groufix/scene/interop.h"
 #include "cglm/mat4.h"
 #include <string.h>
 
@@ -123,7 +122,7 @@ static bool gfx_snode_mglobal_set_(GFXValueProperty* prop, const void* values)
 		// Lazily flag dirty & propagate.
 		// Always reset own transform dirty flag!
 		if (!node->mdirty)
-			gfx_node_propagate_dirty_(&node->base);
+			gfx_node_propagate_dirty(&node->base);
 
 		node->mdirty = 0;
 	}
@@ -193,7 +192,7 @@ static bool gfx_snode_mlocal_set_(GFXValueProperty* prop, const void* values)
 
 		// Lazily flag dirty & propagate.
 		if (!node->mdirty)
-			gfx_node_propagate_dirty_(&node->base);
+			gfx_node_propagate_dirty(&node->base);
 	}
 
 	return 1;
