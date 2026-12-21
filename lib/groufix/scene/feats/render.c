@@ -45,26 +45,23 @@ static void gfx_rfeat_process_(GFXFeature* feat, GFXNode* node, GFXScene* scene)
 {
 	GFXRenderFeat* rFeat = (GFXRenderFeat*)feat;
 
+	// If invisible, ignore dirty flag!
 	const bool visible = rFeat->visible.new;
 	const bool visibleDirty = visible != rFeat->visible.old;
+	const bool dirty = visible && rFeat->base.dirty;
 
 	// Nothing to do if not flagged dirty.
-	if (!rFeat->base.dirty && !visibleDirty)
-		return;
-
-	// If invisible AND not becoming invisible, nothing to do.
-	if (!visible && !visibleDirty)
+	if (!dirty && !visibleDirty)
 		goto reset;
 
-	// To update we need to traverse all cull list references.
+	// We need to traverse all cull list references.
 	// Nothing to do if there are no cull lists.
 	if (rFeat->render.count == 0)
 		goto reset;
 
 	// Get node mglobal's value, rFeat->mglobal is guaranteed
 	// to be non-NULL by gfx_render_feat_type_push_!
-	// Do not actually update mglobal if not visible!
-	const float* pmglobal = (rFeat->base.dirty && visible) ?
+	const float* pmglobal = dirty ?
 		gfx_value_prop_get(rFeat->mglobal) : NULL;
 
 	if (pmglobal == NULL && !visibleDirty)
@@ -119,7 +116,7 @@ static bool gfx_rfeat_visible_set_(GFXValueProperty* prop, const void* values)
 	feat->visible.new = flag;
 
 	// Also flag the node mglobal dirty if becoming visible.
-	// We need to do this because we do not update mglobal when invisible!
+	// We need to do this because we do not update when invisible!
 	if (flag && feat->visible.old != flag)
 		feat->base.dirty = 1;
 
