@@ -6,6 +6,7 @@
  * www     : <www.vuzzel.nl>
  */
 
+#include "groufix/core/log.h"
 #include "groufix/scene/interop.h"
 
 
@@ -25,7 +26,11 @@ static bool gfx_check_cycles_(GFXNode* node, GFXNode* parent)
 	while (parent != NULL)
 	{
 		// Check if we ended up back at node.
-		if (parent == node) return 0;
+		if (parent == node)
+		{
+			gfx_log_error("A node tree cannot contain cycles.");
+			return 0;
+		}
 
 		// No cycle yet, check parent.
 		parent = gfx_node_get_parent(parent);
