@@ -26,7 +26,7 @@ typedef struct GFXListElem_
 
 
 /****************************
- * GFXRenderFeature push implementation of the updater.
+ * GFXRenderFeat push implementation of the updater.
  */
 static void gfx_rfeat_push_update_(GFXCullList* list, void* elem, const float* value)
 {
@@ -39,11 +39,11 @@ static void gfx_rfeat_push_update_(GFXCullList* list, void* elem, const float* v
 }
 
 /****************************
- * GFXRenderFeature implementation of the process callback.
+ * GFXRenderFeat implementation of the process callback.
  */
 static void gfx_rfeat_process_(GFXFeature* feat, GFXNode* node, GFXScene* scene)
 {
-	GFXRenderFeature* rFeat = (GFXRenderFeature*)feat;
+	GFXRenderFeat* rFeat = (GFXRenderFeat*)feat;
 
 	const bool visible = rFeat->visible.new;
 	const bool visibleDirty = visible != rFeat->visible.old;
@@ -109,11 +109,11 @@ reset:
 }
 
 /****************************
- * GFXRenderFeature.visible.prop setter implementation.
+ * GFXRenderFeat.visible.prop setter implementation.
  */
 static bool gfx_rfeat_visible_set_(GFXValueProperty* prop, const void* values)
 {
-	GFXRenderFeature* feat = GFX_OBJ_FROM_FIELD(prop, GFXRenderFeature, visible.prop);
+	GFXRenderFeat* feat = GFX_OBJ_FROM_FIELD(prop, GFXRenderFeat, visible.prop);
 	const bool flag = *(const bool*)values;
 
 	feat->visible.new = flag;
@@ -127,11 +127,11 @@ static bool gfx_rfeat_visible_set_(GFXValueProperty* prop, const void* values)
 }
 
 /****************************
- * GFXRenderFeature.visible.prop getter implementation.
+ * GFXRenderFeat.visible.prop getter implementation.
  */
 static const void* gfx_rfeat_visible_get_(GFXValueProperty* prop)
 {
-	GFXRenderFeature* feat = GFX_OBJ_FROM_FIELD(prop, GFXRenderFeature, visible.prop);
+	GFXRenderFeat* feat = GFX_OBJ_FROM_FIELD(prop, GFXRenderFeat, visible.prop);
 
 	return &feat->visible.new;
 }
@@ -158,7 +158,7 @@ static void gfx_render_feat_type_clear_(void* feat)
  */
 static bool gfx_render_feat_type_push_(void* feat, GFXNode* node)
 {
-	GFXRenderFeature* rFeat = feat;
+	GFXRenderFeat* rFeat = feat;
 
 	// Get node mglobal.
 	// Fail if it's not there, as it renders the feature useless.
@@ -195,7 +195,7 @@ static bool gfx_render_feat_type_push_(void* feat, GFXNode* node)
  */
 static void gfx_render_feat_type_pop_(void* feat, GFXNode* node)
 {
-	GFXRenderFeature* rFeat = feat;
+	GFXRenderFeat* rFeat = feat;
 
 	// Unset node mglobal.
 	rFeat->mglobal = NULL;
@@ -213,8 +213,8 @@ const GFXFeatureType gfx_render_feat_type =
 	.inherits = NULL,
 
 	.alloc = {
-		.size = sizeof(GFXRenderFeature),
-		.align = alignof(GFXRenderFeature),
+		.size = sizeof(GFXRenderFeat),
+		.align = alignof(GFXRenderFeat),
 
 		.init = gfx_render_feat_type_init_,
 		.clear = gfx_render_feat_type_clear_
@@ -228,7 +228,7 @@ const GFXFeatureType gfx_render_feat_type =
 
 
 /****************************/
-GFX_API void gfx_rfeat_init(GFXRenderFeature* feat,
+GFX_API void gfx_rfeat_init(GFXRenderFeat* feat,
                             void (*enter)(GFXFeature*, GFXNode*, GFXScene*),
                             void (*leave)(GFXFeature*, GFXNode*, GFXScene*))
 {
@@ -256,7 +256,7 @@ GFX_API void gfx_rfeat_init(GFXRenderFeature* feat,
 }
 
 /****************************/
-GFX_API void gfx_rfeat_clear(GFXRenderFeature* feat)
+GFX_API void gfx_rfeat_clear(GFXRenderFeat* feat)
 {
 	assert(feat != NULL);
 
@@ -289,7 +289,7 @@ GFX_API void gfx_rfeat_clear(GFXRenderFeature* feat)
  * @param elem Cannot be NULL.
  * @return Zero on failure; cull list element erased from cull list!
  */
-static bool gfx_rfeat_list_(GFXRenderFeature* feat, GFXListElem_* elem)
+static bool gfx_rfeat_list_(GFXRenderFeat* feat, GFXListElem_* elem)
 {
 	assert(feat != NULL);
 	assert(elem != NULL);
@@ -348,7 +348,7 @@ erase:
 }
 
 /****************************/
-GFX_API bool gfx_rfeat_list(GFXRenderFeature* feat,
+GFX_API bool gfx_rfeat_list(GFXRenderFeat* feat,
                             GFXCullList* list, const void* elem,
                             void (*update)(GFXCullList*, void*, const float*))
 {
@@ -372,7 +372,7 @@ GFX_API bool gfx_rfeat_list(GFXRenderFeature* feat,
 }
 
 /****************************/
-GFX_API bool gfx_rfeat_render_list(GFXRenderFeature* feat,
+GFX_API bool gfx_rfeat_render_list(GFXRenderFeat* feat,
                                    GFXRenderList* list, const void* elem,
                                    const GFXRenderable* renderable,
                                    size_t numSets, GFXSet** sets,
@@ -406,7 +406,7 @@ GFX_API bool gfx_rfeat_render_list(GFXRenderFeature* feat,
 }
 
 /****************************/
-GFX_API bool gfx_rfeat_render_list_push(GFXRenderFeature* feat,
+GFX_API bool gfx_rfeat_render_list_push(GFXRenderFeat* feat,
                                         GFXRenderList* list, const void* elem,
                                         const GFXRenderable* renderable,
                                         size_t numSets, GFXSet** sets,
@@ -438,7 +438,7 @@ GFX_API bool gfx_rfeat_render_list_push(GFXRenderFeature* feat,
 }
 
 /****************************/
-GFX_API void* gfx_rfeat_get(GFXRenderFeature* feat, size_t index)
+GFX_API void* gfx_rfeat_get(GFXRenderFeat* feat, size_t index)
 {
 	assert(feat != NULL);
 	assert(index < feat->render.count);

@@ -20,8 +20,8 @@
  */
 typedef struct GFXRenderNode
 {
-	GFXSpatialNode   base;
-	GFXRenderFeature feat;
+	GFXSpatialNode base;
+	GFXRenderFeat  feat;
 
 } GFXRenderNode;
 

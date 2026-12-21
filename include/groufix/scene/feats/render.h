@@ -21,7 +21,7 @@
 /**
  * Render feature definition.
  */
-typedef struct GFXRenderFeature
+typedef struct GFXRenderFeat
 {
 	GFXFeature        base;
 	GFXValueProperty* mglobal; // Node mglobal.
@@ -55,7 +55,7 @@ typedef struct GFXRenderFeature
 
 	} render;
 
-} GFXRenderFeature;
+} GFXRenderFeat;
 
 
 /**
@@ -70,7 +70,7 @@ GFX_API const GFXFeatureType gfx_render_feat_type;
  * Sets the visibility of a render feature.
  * @param feat Cannot be NULL.
  */
-static inline bool gfx_rfeat_set_visible(GFXRenderFeature* feat, bool visible)
+static inline bool gfx_rfeat_set_visible(GFXRenderFeat* feat, bool visible)
 {
 	assert(feat != NULL);
 
@@ -81,7 +81,7 @@ static inline bool gfx_rfeat_set_visible(GFXRenderFeature* feat, bool visible)
  * Retrieves the visibility of a render feature.
  * @param feat Cannot be NULL.
  */
-static inline bool gfx_rfeat_get_visible(GFXRenderFeature* feat)
+static inline bool gfx_rfeat_get_visible(GFXRenderFeat* feat)
 {
 	assert(feat != NULL);
 
@@ -99,7 +99,7 @@ static inline bool gfx_rfeat_get_visible(GFXRenderFeature* feat)
  * However, enter will not be triggered when its node has already entered
  * and leave will not be triggered when its node has already left a scene.
  */
-GFX_API void gfx_rfeat_init(GFXRenderFeature* feat,
+GFX_API void gfx_rfeat_init(GFXRenderFeat* feat,
                             void (*enter)(GFXFeature*, GFXNode*, GFXScene*),
                             void (*leave)(GFXFeature*, GFXNode*, GFXScene*));
 
@@ -109,7 +109,7 @@ GFX_API void gfx_rfeat_init(GFXRenderFeature* feat,
  * Must be unlinked from any node manually, may be done after clearing.
  * @param feat Cannot be NULL.
  */
-GFX_API void gfx_rfeat_clear(GFXRenderFeature* feat);
+GFX_API void gfx_rfeat_clear(GFXRenderFeat* feat);
 
 /**
  * Adds a new cull (not render!) list element to a render feature.
@@ -121,7 +121,7 @@ GFX_API void gfx_rfeat_clear(GFXRenderFeature* feat);
  * 'update' takes list, the new element pointer from that list
  * and the column-major 4x4 global transform matrix to update to.
  */
-GFX_API bool gfx_rfeat_list(GFXRenderFeature* feat,
+GFX_API bool gfx_rfeat_list(GFXRenderFeat* feat,
                             GFXCullList* list, const void* elem,
                             void (*update)(GFXCullList*, void*, const float*));
 
@@ -131,7 +131,7 @@ GFX_API bool gfx_rfeat_list(GFXRenderFeature* feat,
  * @see gfx_rfeat_list.
  * @see gfx_render_list_add.
  */
-GFX_API bool gfx_rfeat_render_list(GFXRenderFeature* feat,
+GFX_API bool gfx_rfeat_render_list(GFXRenderFeat* feat,
                                    GFXRenderList* list, const void* elem,
                                    const GFXRenderable* renderable,
                                    size_t numSets, GFXSet** sets,
@@ -145,7 +145,7 @@ GFX_API bool gfx_rfeat_render_list(GFXRenderFeature* feat,
  * list->pushSize must be large enough to hold a 4x4 float matrix.
  * @see gfx_rfeat_render_list.
  */
-GFX_API bool gfx_rfeat_render_list_push(GFXRenderFeature* feat,
+GFX_API bool gfx_rfeat_render_list_push(GFXRenderFeat* feat,
                                         GFXRenderList* list, const void* elem,
                                         const GFXRenderable* renderable,
                                         size_t numSets, GFXSet** sets,
@@ -157,7 +157,7 @@ GFX_API bool gfx_rfeat_render_list_push(GFXRenderFeature* feat,
  * @param index Must be < feat->render.count.
  * @return Element data as returned by gfx_cull_list_get.
  */
-GFX_API void* gfx_rfeat_get(GFXRenderFeature* feat, size_t index);
+GFX_API void* gfx_rfeat_get(GFXRenderFeat* feat, size_t index);
 
 
 #endif
