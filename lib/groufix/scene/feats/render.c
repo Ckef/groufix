@@ -41,7 +41,7 @@ static void gfx_rfeat_push_update_(GFXCullList* list, void* elem, const float* v
 /****************************
  * GFXRenderFeat implementation of the process callback.
  */
-static void gfx_rfeat_process_(GFXFeature* feat, GFXNode* node, GFXScene* scene)
+static void gfx_rfeat_process_(GFXFeature* feat, GFXNode* node)
 {
 	GFXRenderFeat* rFeat = (GFXRenderFeat*)feat;
 
@@ -226,8 +226,8 @@ const GFXFeatureType gfx_render_feat_type =
 
 /****************************/
 GFX_API void gfx_rfeat_init(GFXRenderFeat* feat,
-                            void (*enter)(GFXFeature*, GFXNode*, GFXScene*),
-                            void (*leave)(GFXFeature*, GFXNode*, GFXScene*))
+                            void (*enter)(GFXFeature*, GFXNode*),
+                            void (*leave)(GFXFeature*, GFXNode*))
 {
 	assert(feat != NULL);
 

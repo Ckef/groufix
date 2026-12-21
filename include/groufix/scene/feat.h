@@ -20,12 +20,6 @@ typedef struct GFXNode GFXNode;
 
 
 /**
- * Scene declaration.
- */
-typedef struct GFXScene GFXScene;
-
-
-/**
  * Feature (of a node) meta-type definition.
  */
 typedef struct GFXFeatureType
@@ -79,16 +73,16 @@ typedef struct GFXFeature
 	// Meta-type of this feature, may not be NULL.
 	const GFXFeatureType* type;
 
-	// Enter scene callback.
-	void (*enter)(struct GFXFeature* feat, GFXNode* node, GFXScene* scene);
+	// Enter scene callback, node->scene is non-NULL.
+	void (*enter)(struct GFXFeature* feat, GFXNode* node);
 
-	// Leave scene callback.
-	void (*leave)(struct GFXFeature* feat, GFXNode* node, GFXScene* scene);
+	// Leave scene callback, node->scene is non-NULL.
+	void (*leave)(struct GFXFeature* feat, GFXNode* node);
 
 	// Process callback.
 	//  When linked to a node, may not be unset when set and vice-versa!
 	//  However, can be changed to a different callback when set.
-	void (*process)(struct GFXFeature* feat, GFXNode* node, GFXScene* scene);
+	void (*process)(struct GFXFeature* feat, GFXNode* node);
 
 } GFXFeature;
 

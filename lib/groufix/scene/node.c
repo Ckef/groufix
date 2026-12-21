@@ -85,7 +85,7 @@ static void gfx_node_set_scene_(GFXNode* node, GFXScene* scene)
 		if (node->scene != NULL)
 		{
 			// Trigger leave callback before updating.
-			GFX_NODE_CALLBACK_(node, leave, node->scene);
+			GFX_NODE_CALLBACK_(node, leave, &node->scene->root);
 
 			// Remove from old scene.
 			if (GFX_NODE_HAS_PROCESS_(node))
@@ -103,7 +103,7 @@ static void gfx_node_set_scene_(GFXNode* node, GFXScene* scene)
 				gfx_scene_add_node_(scene, node);
 
 			// Trigger enter callback after updating.
-			GFX_NODE_CALLBACK_(node, enter, scene);
+			GFX_NODE_CALLBACK_(node, enter, &scene->root);
 		}
 	}
 }
@@ -543,7 +543,7 @@ GFX_API bool gfx_node_push_feat(GFXNode* node, GFXFeature* feat)
 	{
 		// Trigger this feature's enter callback if the node has a scene.
 		if (feat->enter != NULL)
-			feat->enter(feat, node, scene);
+			feat->enter(feat, node);
 
 		// Node had no process callback but setting it now,
 		// add to the current scene's process list.
@@ -579,7 +579,7 @@ GFX_API GFXFeature* gfx_node_pop_feat(GFXNode* node)
 	{
 		// Trigger this feature's leave callback if the node has a scene.
 		if (feat->leave != NULL)
-			feat->leave(feat, node, scene);
+			feat->leave(feat, node);
 
 		// Node had a process callback but no longer does,
 		// remove from the current scene's process list.

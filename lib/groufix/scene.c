@@ -63,6 +63,7 @@ bool gfx_scene_add_node_(GFXScene* scene, GFXNode* node)
 {
 	assert(scene != NULL);
 	assert(node != NULL);
+	assert(node->scene == scene);
 
 	// If removed, simply un-remove.
 	// The 'removed' dict might contain invalidated pointers, but if one of
@@ -278,7 +279,7 @@ GFX_API bool gfx_scene_process(GFXScene* scene)
 	for (size_t i = 0; i < size; ++i)
 	{
 		GFXNode* node = scene->process.copy[i];
-		GFX_NODE_CALLBACK_(node, process, scene);
+		GFX_NODE_CALLBACK_(node, process, &scene->root);
 	}
 
 	return 1;

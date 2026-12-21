@@ -100,8 +100,8 @@ static inline bool gfx_rfeat_get_visible(GFXRenderFeat* feat)
  * and leave will not be triggered when its node has already left a scene.
  */
 GFX_API void gfx_rfeat_init(GFXRenderFeat* feat,
-                            void (*enter)(GFXFeature*, GFXNode*, GFXScene*),
-                            void (*leave)(GFXFeature*, GFXNode*, GFXScene*));
+                            void (*enter)(GFXFeature*, GFXNode*),
+                            void (*leave)(GFXFeature*, GFXNode*));
 
 /**
  * Clears the content of a render feature.

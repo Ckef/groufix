@@ -21,11 +21,11 @@
 
 /**
  * Calls a specific callback of a node and all its features.
- * `node` is of type GFXNode* and `scene` is of type GFXScene*.
+ * `node` and `root` arguments are both of type GFXNode*.
  */
-#define GFX_NODE_CALLBACK_(node, cb, scene) \
+#define GFX_NODE_CALLBACK_(node, cb, root) \
 	do { \
-		GFXProperty* arg = &(scene)->root.prop; \
+		GFXProperty* arg = &(root)->prop; \
 		gfx_func_prop_call(&(node)->cb, 1, &arg); \
 		for ( \
 			GFXFeature* feat = (node)->feats.first; \
@@ -33,7 +33,7 @@
 			feat = feat->next) \
 		{ \
 			if (feat->cb != NULL) \
-				feat->cb(feat, node, scene); \
+				feat->cb(feat, node); \
 		} \
 	} while (0)
 
@@ -42,7 +42,7 @@
  * Adds a node to a scene's process list.
  * Assumes node is not yet added to scene!
  * @param scene Cannot be NULL.
- * @param node  Cannot be NULL.
+ * @param node  Cannot be NULL, its `scene` field must be set to scene.
  * @return Zero when out of memory.
  *
  * Failure is considered fatal, node will not be processed.

@@ -17,6 +17,12 @@
 
 
 /**
+ * Scene declaration.
+ */
+typedef struct GFXScene GFXScene;
+
+
+/**
  * Node meta-type definition.
  */
 typedef struct GFXNodeType
