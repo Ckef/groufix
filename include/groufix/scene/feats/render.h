@@ -67,6 +67,17 @@ GFX_API const GFXFeatureType gfx_render_feat_type;
 
 
 /**
+ * Retrieves whether a render feature is visible or not.
+ * @param feat Cannot be NULL.
+ */
+static inline bool gfx_rfeat_is_visible(GFXRenderFeat* feat)
+{
+	assert(feat != NULL);
+
+	return feat->visible.new;
+}
+
+/**
  * Sets the visibility of a render feature.
  * @param feat Cannot be NULL.
  */
@@ -75,17 +86,6 @@ static inline bool gfx_rfeat_set_visible(GFXRenderFeat* feat, bool visible)
 	assert(feat != NULL);
 
 	return gfx_value_prop_set(&feat->visible.prop, &visible);
-}
-
-/**
- * Retrieves the visibility of a render feature.
- * @param feat Cannot be NULL.
- */
-static inline bool gfx_rfeat_get_visible(GFXRenderFeat* feat)
-{
-	assert(feat != NULL);
-
-	return feat->visible.new;
 }
 
 /**

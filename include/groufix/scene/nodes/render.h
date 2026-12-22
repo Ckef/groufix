@@ -35,6 +35,17 @@ GFX_API const GFXNodeType gfx_render_node_type;
 
 
 /**
+ * Retrieves whether a render node is visible or not.
+ * @param node Cannot be NULL.
+ */
+static inline bool gfx_rnode_is_visible(GFXRenderNode* node)
+{
+	assert(node != NULL);
+
+	return gfx_rfeat_is_visible(&node->feat);
+}
+
+/**
  * Sets the visibility of a render node.
  * @param node Cannot be NULL.
  */
@@ -43,17 +54,6 @@ static inline bool gfx_rnode_set_visible(GFXRenderNode* node, bool visible)
 	assert(node != NULL);
 
 	return gfx_rfeat_set_visible(&node->feat, visible);
-}
-
-/**
- * Retrieves the visibility of a render node.
- * @param node Cannot be NULL.
- */
-static inline bool gfx_rnode_get_visible(GFXRenderNode* node)
-{
-	assert(node != NULL);
-
-	return gfx_rfeat_get_visible(&node->feat);
 }
 
 /**
