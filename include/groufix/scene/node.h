@@ -79,7 +79,7 @@ typedef struct GFXNode
 	{
 		GFXFeature*  first;
 		unsigned int processes; // #features with process callback.
-		GFXListNode  dirty;     // dirty.next == &dirty if not dirty.
+		GFXListNode  dirty;     // dirty.next == &dirty iff not dirty.
 
 	} feats;
 

@@ -82,49 +82,63 @@ static void gfx_node_set_dirty_(GFXNode* node)
 }
 
 /****************************
- * Sets a node's scene, triggering its enter & leave callbacks and
- * adding or removing it from the process and dirty lists of its scene.
+ * Sets a node's scene, triggering its enter callbacks and
+ * adding it to the process and dirty lists of its scene.
  * Does nothing if node's scene is already set correctly.
  * @param node Cannot be NULL.
+ *
+ * `node` may not have a scene, unless it is `scene` already.
  */
 static void gfx_node_set_scene_(GFXNode* node, GFXScene* scene)
 {
 	assert(node != NULL);
+	assert(node->scene == NULL || node->scene == scene);
 
+	// Enter new scene.
 	if (node->scene != scene)
 	{
-		// Leave old scene.
-		if (node->scene != NULL)
-		{
-			// Trigger leave callback before updating.
-			GFXProperty* arg = &node->scene->root.prop;
-			gfx_func_prop_call(&node->leave, 1, &arg);
-
-			// Remove from dirty list of old scene.
-			GFX_SCENE_UNSET_DIRTY_(node->scene, node);
-
-			// Remove from process list of old scene.
-			if (node->process.fn != NULL)
-				gfx_scene_remove_process_node_(node->scene, node);
-		}
-
 		// Set node's scene pointer.
 		node->scene = scene;
 
-		// Enter new scene.
-		if (scene != NULL)
-		{
-			// Add to dirty list of new scene.
-			GFX_SCENE_SET_DIRTY_(scene, node);
+		// Add to dirty list of new scene.
+		GFX_SCENE_SET_DIRTY_(scene, node);
 
-			// Add to process list of new scene.
-			if (node->process.fn != NULL)
-				gfx_scene_add_process_node_(scene, node);
+		// Add to process list of new scene.
+		if (node->process.fn != NULL)
+			gfx_scene_add_process_node_(scene, node);
 
-			// Trigger enter callback after updating.
-			GFXProperty* arg = &scene->root.prop;
-			gfx_func_prop_call(&node->enter, 1, &arg);
-		}
+		// Trigger enter callback after updating.
+		GFXProperty* arg = &scene->root.prop;
+		gfx_func_prop_call(&node->enter, 1, &arg);
+	}
+}
+
+/****************************
+ * Unsets the node's scene, triggering its leave callbacks and
+ * removing it from the process and dirty lists of its scene.
+ * Does nothing if the node's scene is already unset.
+ * @param node Cannot be NULL.
+ */
+static void gfx_node_unset_scene_(GFXNode* node)
+{
+	assert(node != NULL);
+
+	// Leave old scene.
+	if (node->scene != NULL)
+	{
+		// Trigger leave callback before updating.
+		GFXProperty* arg = &node->scene->root.prop;
+		gfx_func_prop_call(&node->leave, 1, &arg);
+
+		// Remove from dirty list of old scene.
+		GFX_SCENE_UNSET_DIRTY_(node->scene, node);
+
+		// Remove from process list of old scene.
+		if (node->process.fn != NULL)
+			gfx_scene_remove_process_node_(node->scene, node);
+
+		// Unset node's scene pointer.
+		node->scene = NULL;
 	}
 }
 
@@ -148,7 +162,7 @@ static void gfx_node_propagate_(GFXNode* node)
 
 		// Unset old scene, potentially triggering leave.
 		if (child->scene != scene)
-			gfx_node_set_scene_(child, NULL);
+			gfx_node_unset_scene_(child);
 
 		// Set depth of this child.
 		child->depth.value = depth;
@@ -199,7 +213,7 @@ static bool gfx_node_parent_set_(GFXLinkProperty* prop, GFXProperty* follow)
 	if (parent == NULL)
 	{
 		// Unset old scene, potentially triggering leave.
-		gfx_node_set_scene_(node, NULL);
+		gfx_node_unset_scene_(node);
 
 		// Reset depth & index if removing parent.
 		node->depth.value = 0;
@@ -212,7 +226,7 @@ static bool gfx_node_parent_set_(GFXLinkProperty* prop, GFXProperty* follow)
 		const bool diffScene = currScene != newScene;
 
 		// Unset old scene, potentially triggering leave.
-		if (diffScene) gfx_node_set_scene_(node, NULL);
+		if (diffScene) gfx_node_unset_scene_(node);
 
 		// If new parent, add node as a child to it.
 		if (!gfx_list_prop_add(&parent->children, &node->prop))
@@ -331,21 +345,18 @@ static bool gfx_node_process_set_(GFXFuncProperty* prop, GFXFuncPropertyFn fn, i
 	GFXNode* node = GFX_OBJ_FROM_FIELD(prop, GFXNode, process);
 	GFXScene* scene = node->scene;
 
-	// Determine whether we remove or add a process callback.
-	const bool addFn = node->process.fn == NULL && fn != NULL;
-	const bool removeFn = node->process.fn != NULL && fn == NULL;
-
-	node->process.fn = fn;
-	node->process.ctx = ctx;
-
 	if (scene != NULL)
 	{
 		// Remove from or add to the current scene's process list.
-		if (removeFn)
-			gfx_scene_remove_process_node_(scene, node);
-		else if (addFn)
+		if (node->process.fn == NULL && fn != NULL)
 			gfx_scene_add_process_node_(scene, node);
+
+		else if (node->process.fn != NULL && fn == NULL)
+			gfx_scene_remove_process_node_(scene, node);
 	}
+
+	node->process.fn = fn;
+	node->process.ctx = ctx;
 
 	return 1;
 }
