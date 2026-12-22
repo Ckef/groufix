@@ -67,20 +67,12 @@ typedef struct GFXFeature
 {
 	GFX_SUPPRESS(struct GFXFeature* next)
 
-	GFX_SUPPRESS(bool dirty) // Node dirty flag.
-
-
 	// Meta-type of this feature, may not be NULL.
 	const GFXFeatureType* type;
 
-	// Enter scene callback, node->scene is non-NULL.
-	void (*enter)(struct GFXFeature* feat, GFXNode* node);
-
-	// Leave scene callback, node->scene is non-NULL.
-	void (*leave)(struct GFXFeature* feat, GFXNode* node);
-
-	// Process callback.
-	//  When linked to a node, may not be unset when set and vice-versa!
+	// Process callback, node->scene is non-NULL.
+	//  Called when the linked node is dirty, after _all_ nodes are processed.
+	//  When linked to a node, may NOT be unset when set and vice-versa!
 	//  However, can be changed to a different callback when set.
 	void (*process)(struct GFXFeature* feat, GFXNode* node);
 

@@ -58,8 +58,43 @@ static int gfx_scene_cmp_nodes_(const GFXNode* l, const GFXNode* r)
 #include "groufix/sort.h"
 
 
+/****************************
+ * Process all nodes in the dirty list of a scene.
+ * @param scene Cannot be NULL.
+ */
+static void gfx_scene_process_dirty_(GFXScene* scene)
+{
+	assert(scene != NULL);
+
+	// Loop over all nodes in the dirty list.
+	GFXListNode* n = scene->dirty.head;
+
+	while (n != NULL)
+	{
+		GFXNode* node =
+			GFX_OBJ_FROM_FIELD(n, GFXNode, feats.dirty);
+
+		// Loop over all features of the node
+		// and call their process callbacks, if set.
+		for (
+			GFXFeature* feat = node->feats.first;
+			feat != NULL;
+			feat = feat->next)
+		{
+			if (feat->process != NULL) feat->process(feat, node);
+		}
+
+		// 'unlink' node from the dirty list.
+		n = n->next;
+		node->feats.dirty.next = &node->feats.dirty;
+	}
+
+	// All nodes processed, clear dirty list.
+	gfx_list_clear(&scene->dirty);
+}
+
 /****************************/
-bool gfx_scene_add_node_(GFXScene* scene, GFXNode* node)
+bool gfx_scene_add_process_node_(GFXScene* scene, GFXNode* node)
 {
 	assert(scene != NULL);
 	assert(node != NULL);
@@ -89,7 +124,7 @@ bool gfx_scene_add_node_(GFXScene* scene, GFXNode* node)
 }
 
 /****************************/
-void gfx_scene_remove_node_(GFXScene* scene, GFXNode* node)
+void gfx_scene_remove_process_node_(GFXScene* scene, GFXNode* node)
 {
 	assert(scene != NULL);
 	assert(node != NULL);
@@ -148,6 +183,9 @@ GFX_API bool gfx_scene_init(GFXScene* scene)
 	// Set root's scene pointer so it will propagate.
 	scene->root.scene = scene;
 
+	// Initialize the dirty list.
+	gfx_list_init(&scene->dirty);
+
 	// Initialize the process list.
 	gfx_vec_init(&scene->process.list, sizeof(GFXNode*));
 	gfx_pdict_init(&scene->process.removed);
@@ -167,6 +205,7 @@ GFX_API void gfx_scene_clear(GFXScene* scene)
 	free(scene->process.copy);
 
 	gfx_node_clear(&scene->root);
+	gfx_list_clear(&scene->dirty);
 	gfx_vec_clear(&scene->process.list);
 	gfx_dict_clear(&scene->process.removed);
 
@@ -233,6 +272,9 @@ GFX_API bool gfx_scene_process(GFXScene* scene)
 		scene->process.copy = NULL;
 		scene->process.copySize = 0;
 
+		// Lastly, process dirty nodes.
+		gfx_scene_process_dirty_(scene);
+
 		return 1;
 	}
 
@@ -275,12 +317,16 @@ GFX_API bool gfx_scene_process(GFXScene* scene)
 	// Process all nodes in order.
 	// Read them from the copy.
 	const size_t size = scene->process.list.size; // May get modified!
+	GFXProperty* arg = &scene->root.prop;
 
 	for (size_t i = 0; i < size; ++i)
 	{
 		GFXNode* node = scene->process.copy[i];
-		GFX_NODE_CALLBACK_(node, process, &scene->root);
+		gfx_func_prop_call(&node->process, 1, &arg);
 	}
+
+	// And lastly, process all dirty nodes.
+	gfx_scene_process_dirty_(scene);
 
 	return 1;
 }

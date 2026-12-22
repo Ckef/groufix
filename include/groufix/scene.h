@@ -11,6 +11,7 @@
 #define GFX_SCENE_H
 
 #include "groufix/containers/dict.h"
+#include "groufix/containers/list.h"
 #include "groufix/containers/vec.h"
 #include "groufix/scene/node.h"
 #include "groufix/def.h"
@@ -22,6 +23,7 @@
 typedef struct GFXScene
 {
 	GFXNode root;
+	GFXList dirty; // References GFXNode.
 
 	// Process list.
 	struct
@@ -112,7 +114,7 @@ GFX_API bool gfx_scene_init(GFXScene* scene);
 GFX_API void gfx_scene_clear(GFXScene* scene);
 
 /**
- * Processes a scene, calling all process callbacks.
+ * Processes a scene, calling all relevant process callbacks.
  * Nodes of this scene cannot be cleared during processing!
  * However, the scene may otherwise be freely modified.
  * @param scene Cannot be NULL.

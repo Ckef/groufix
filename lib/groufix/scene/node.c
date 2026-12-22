@@ -10,9 +10,26 @@
 #include "groufix/scene/interop.h"
 
 
-// Checks if a node has any process callbacks.
-#define GFX_NODE_HAS_PROCESS_(node) \
-	(node->process.fn != NULL || node->feats.processes > 0)
+// Checks if a node is in the dirty list of a scene.
+#define GFX_NODE_IS_DIRTY_(node) \
+	(node->feats.dirty.next != &node->feats.dirty)
+
+// Add a node to the dirty list of a scene, iff it needs processing on dirty.
+#define GFX_SCENE_SET_DIRTY_(scene, node) \
+	do { \
+		if (!GFX_NODE_IS_DIRTY_(node) && node->feats.processes > 0) \
+			gfx_list_insert_after( \
+				&(scene)->dirty, &node->feats.dirty, NULL); \
+	} while (0)
+
+// Remove a node from the dirty list of a scene.
+#define GFX_SCENE_UNSET_DIRTY_(scene, node) \
+	do { \
+		if (GFX_NODE_IS_DIRTY_(node)) { \
+			gfx_list_erase(&(scene)->dirty, &node->feats.dirty); \
+			node->feats.dirty.next = &node->feats.dirty; \
+		} \
+	} while (0) \
 
 
 /****************************
@@ -40,11 +57,15 @@ static bool gfx_check_cycles_(GFXNode* node, GFXNode* parent)
 }
 
 /****************************
- * Sets the dirty flag of a node.
- * Silently ignored if node does not have a dirty flag.
+ * Flags a node dirty, adding itself to the dirty list of its scene
+ * and setting its "dirty" property, if they exists.
  */
 static void gfx_node_set_dirty_(GFXNode* node)
 {
+	// Add this node to the dirty list of its scene.
+	if (node->scene != NULL)
+		GFX_SCENE_SET_DIRTY_(node->scene, node);
+
 	// Check if the node's dirty property exists and
 	// is a boolean value property of count 1.
 	GFXValueProperty* dirty =
@@ -58,20 +79,11 @@ static void gfx_node_set_dirty_(GFXNode* node)
 		const bool flag = 1;
 		gfx_value_prop_set(dirty, &flag);
 	}
-
-	// Then flag all of the node's features dirty.
-	for (
-		GFXFeature* feat = node->feats.first;
-		feat != NULL;
-		feat = feat->next)
-	{
-		feat->dirty = 1;
-	}
 }
 
 /****************************
  * Sets a node's scene, triggering its enter & leave callbacks and
- * adding or removing it from its scene's process list.
+ * adding or removing it from the process and dirty lists of its scene.
  * Does nothing if node's scene is already set correctly.
  * @param node Cannot be NULL.
  */
@@ -85,11 +97,15 @@ static void gfx_node_set_scene_(GFXNode* node, GFXScene* scene)
 		if (node->scene != NULL)
 		{
 			// Trigger leave callback before updating.
-			GFX_NODE_CALLBACK_(node, leave, &node->scene->root);
+			GFXProperty* arg = &node->scene->root.prop;
+			gfx_func_prop_call(&node->leave, 1, &arg);
 
-			// Remove from old scene.
-			if (GFX_NODE_HAS_PROCESS_(node))
-				gfx_scene_remove_node_(node->scene, node);
+			// Remove from dirty list of old scene.
+			GFX_SCENE_UNSET_DIRTY_(node->scene, node);
+
+			// Remove from process list of old scene.
+			if (node->process.fn != NULL)
+				gfx_scene_remove_process_node_(node->scene, node);
 		}
 
 		// Set node's scene pointer.
@@ -98,12 +114,16 @@ static void gfx_node_set_scene_(GFXNode* node, GFXScene* scene)
 		// Enter new scene.
 		if (scene != NULL)
 		{
-			// Add to new scene.
-			if (GFX_NODE_HAS_PROCESS_(node))
-				gfx_scene_add_node_(scene, node);
+			// Add to dirty list of new scene.
+			GFX_SCENE_SET_DIRTY_(scene, node);
+
+			// Add to process list of new scene.
+			if (node->process.fn != NULL)
+				gfx_scene_add_process_node_(scene, node);
 
 			// Trigger enter callback after updating.
-			GFX_NODE_CALLBACK_(node, enter, &scene->root);
+			GFXProperty* arg = &scene->root.prop;
+			gfx_func_prop_call(&node->enter, 1, &arg);
 		}
 	}
 }
@@ -310,22 +330,21 @@ static bool gfx_node_process_set_(GFXFuncProperty* prop, GFXFuncPropertyFn fn, i
 {
 	GFXNode* node = GFX_OBJ_FROM_FIELD(prop, GFXNode, process);
 	GFXScene* scene = node->scene;
-	const bool hadProcess = GFX_NODE_HAS_PROCESS_(node);
+
+	// Determine whether we remove or add a process callback.
+	const bool addFn = node->process.fn == NULL && fn != NULL;
+	const bool removeFn = node->process.fn != NULL && fn == NULL;
 
 	node->process.fn = fn;
 	node->process.ctx = ctx;
 
 	if (scene != NULL)
 	{
-		// Had no process callback but setting it now,
-		// add to the current scene's process list.
-		if (!hadProcess && fn != NULL)
-			gfx_scene_add_node_(scene, node);
-
-		// Had a process callback but no longer does,
-		// remove from the current scene's process list.
-		else if (hadProcess && !GFX_NODE_HAS_PROCESS_(node))
-			gfx_scene_remove_node_(scene, node);
+		// Remove from or add to the current scene's process list.
+		if (removeFn)
+			gfx_scene_remove_process_node_(scene, node);
+		else if (addFn)
+			gfx_scene_add_process_node_(scene, node);
 	}
 
 	return 1;
@@ -431,6 +450,7 @@ GFX_API bool gfx_node_init(GFXNode* node, const char* name)
 	assert(node != NULL);
 
 	node->prop.type = GFX_PROP_NODE;
+	node->type = GFX_NODE_TYPE;
 
 	// First initialize name, may need to allocate.
 	if (gfx_string_prop_init(&node->name, name, gfx_node_name_set_) == NULL)
@@ -439,9 +459,10 @@ GFX_API bool gfx_node_init(GFXNode* node, const char* name)
 	// Initialize the rest of the node.
 	gfx_sdict_init(&node->properties);
 	node->scene = NULL;
-	node->type = GFX_NODE_TYPE;
+
 	node->feats.first = NULL;
 	node->feats.processes = 0;
+	node->feats.dirty.next = &node->feats.dirty;
 
 	gfx_link_prop(&node->parent, NULL, gfx_node_parent_set_);
 	gfx_list_prop_init(&node->children, gfx_node_children_set_);
@@ -513,18 +534,13 @@ GFX_API bool gfx_node_push_feat(GFXNode* node, GFXFeature* feat)
 	assert(feat != NULL);
 	assert(feat->type != NULL);
 
-	GFXScene* scene = node->scene;
 	const GFXFeatureType* type = feat->type;
-	const bool hadProcess = GFX_NODE_HAS_PROCESS_(node);
 
 	// Link the feature into the node.
-	// Always flag the feature as dirty on linkage.
 	feat->next = node->feats.first;
-	feat->dirty = 1;
 	node->feats.first = feat;
 
 	// Trigger the push callback of the feature's type.
-	// Do this BEFORE calling the feature's enter callback.
 	if (type->node.push != NULL)
 	{
 		if (!type->node.push(feat, node))
@@ -539,17 +555,9 @@ GFX_API bool gfx_node_push_feat(GFXNode* node, GFXFeature* feat)
 	if (feat->process != NULL)
 		++node->feats.processes;
 
-	if (scene != NULL)
-	{
-		// Trigger this feature's enter callback if the node has a scene.
-		if (feat->enter != NULL)
-			feat->enter(feat, node);
-
-		// Node had no process callback but setting it now,
-		// add to the current scene's process list.
-		if (!hadProcess && feat->process != NULL)
-			gfx_scene_add_node_(scene, node);
-	}
+	// Add this node to the dirty list of its scene.
+	if (node->scene != NULL)
+		GFX_SCENE_SET_DIRTY_(node->scene, node);
 
 	return 1;
 }
@@ -563,34 +571,26 @@ GFX_API GFXFeature* gfx_node_pop_feat(GFXNode* node)
 	if (node->feats.first == NULL)
 		return NULL;
 
-	GFXScene* scene = node->scene;
 	GFXFeature* feat = node->feats.first;
 	const GFXFeatureType* type = feat->type;
 
 	// Unlink the feature from the node.
-	// feat->(next|dirty) are not reset, do not need to be set for next push!
+	// feat->next is not reset, does not need to be set for next push!
 	node->feats.first = feat->next;
+
+	// Trigger the pop callback of the feature's type.
+	if (type->node.pop != NULL)
+		type->node.pop(feat, node);
 
 	// Decrease processes count.
 	if (feat->process != NULL)
 		--node->feats.processes;
 
-	if (scene != NULL)
-	{
-		// Trigger this feature's leave callback if the node has a scene.
-		if (feat->leave != NULL)
-			feat->leave(feat, node);
-
-		// Node had a process callback but no longer does,
-		// remove from the current scene's process list.
-		if (feat->process != NULL && !GFX_NODE_HAS_PROCESS_(node))
-			gfx_scene_remove_node_(scene, node);
-	}
-
-	// Trigger the pop callback of the feature's type.
-	// Do this AFTER calling the feature's leave callback.
-	if (type->node.pop != NULL)
-		type->node.pop(feat, node);
+	// Remove this node from the dirty list of its scene.
+	// Only do so if it does not need processing on dirty anymore,
+	// i.e. when there are no more features with a process callback.
+	if (node->scene != NULL && node->feats.processes == 0)
+		GFX_SCENE_UNSET_DIRTY_(node->scene, node);
 
 	return feat;
 }

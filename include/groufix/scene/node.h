@@ -11,6 +11,7 @@
 #define GFX_SCENE_NODE_H
 
 #include "groufix/containers/dict.h"
+#include "groufix/containers/list.h"
 #include "groufix/scene/feat.h"
 #include "groufix/scene/props.h"
 #include "groufix/def.h"
@@ -78,6 +79,7 @@ typedef struct GFXNode
 	{
 		GFXFeature*  first;
 		unsigned int processes; // #features with process callback.
+		GFXListNode  dirty;     // dirty.next == &dirty if not dirty.
 
 	} feats;
 
@@ -316,7 +318,7 @@ GFX_API void gfx_node_clear(GFXNode* node);
  * @param feat Cannot be NULL, must not be linked to a node already.
  * @return Non-zero on success.
  *
- * The `type`, `enter`, `leave` and `process` fields of feat must be set.
+ * The `type` and `process` fields of feat must be initialized properly.
  */
 GFX_API bool gfx_node_push_feat(GFXNode* node, GFXFeature* feat);
 
@@ -330,8 +332,8 @@ GFX_API bool gfx_node_push_feat(GFXNode* node, GFXFeature* feat);
 GFX_API GFXFeature* gfx_node_pop_feat(GFXNode* node);
 
 /**
- * Recursively flags all features of a node dirty and sets
- * the "dirty" property of the node itself (if it exists) to true.
+ * Recursively flags node and its children dirty, triggering feature proccesses,
+ * and sets the "dirty" property (if it exists) of the nodes themselves to true.
  * @param node Cannot be NULL.
  *
  * This function can be used by derivative node types for any purpose.

@@ -49,11 +49,11 @@ static inline bool gfx_rnode_is_visible(GFXRenderNode* node)
  * Sets the visibility of a render node.
  * @param node Cannot be NULL.
  */
-static inline bool gfx_rnode_set_visible(GFXRenderNode* node, bool visible)
+static inline void gfx_rnode_set_visible(GFXRenderNode* node, bool visible)
 {
 	assert(node != NULL);
 
-	return gfx_rfeat_set_visible(&node->feat, visible);
+	gfx_rfeat_set_visible(&node->feat, visible);
 }
 
 /**

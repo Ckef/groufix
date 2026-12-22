@@ -10,33 +10,19 @@
 #ifndef GFX_SCENE_INTEROP_H_
 #define GFX_SCENE_INTEROP_H_
 
+// IWYU pragma: begin_exports
+
 #include "groufix/scene/feat.h"
 #include "groufix/scene/node.h"
+#include "groufix/scene/props.h"
 #include "groufix/scene.h"
+
+// IWYU pragma: end_exports
 
 
 /****************************
  * Scene tree management.
  ****************************/
-
-/**
- * Calls a specific callback of a node and all its features.
- * `node` and `root` arguments are both of type GFXNode*.
- */
-#define GFX_NODE_CALLBACK_(node, cb, root) \
-	do { \
-		GFXProperty* arg = &(root)->prop; \
-		gfx_func_prop_call(&(node)->cb, 1, &arg); \
-		for ( \
-			GFXFeature* feat = (node)->feats.first; \
-			feat != NULL; \
-			feat = feat->next) \
-		{ \
-			if (feat->cb != NULL) \
-				feat->cb(feat, node); \
-		} \
-	} while (0)
-
 
 /**
  * Adds a node to a scene's process list.
@@ -47,7 +33,7 @@
  *
  * Failure is considered fatal, node will not be processed.
  */
-bool gfx_scene_add_node_(GFXScene* scene, GFXNode* node);
+bool gfx_scene_add_process_node_(GFXScene* scene, GFXNode* node);
 
 /**
  * Removes a node from a scene's process list.
@@ -55,7 +41,7 @@ bool gfx_scene_add_node_(GFXScene* scene, GFXNode* node);
  * @param scene Cannot be NULL.
  * @param node  Cannot be NULL.
  */
-void gfx_scene_remove_node_(GFXScene* scene, GFXNode* node);
+void gfx_scene_remove_process_node_(GFXScene* scene, GFXNode* node);
 
 
 #endif
