@@ -51,21 +51,26 @@ static void gfx_rfeat_process_(GFXFeature* feat, GFXNode* node)
 	const bool dirty = visible && rFeat->base.dirty;
 
 	// Nothing to do if not flagged dirty.
+	// No need to reset, this is the fastest path.
 	if (!dirty && !visibleDirty)
-		goto reset;
-
-	// We need to traverse all cull list references.
-	// Nothing to do if there are no cull lists.
-	if (rFeat->render.count == 0)
-		goto reset;
+		return;
 
 	// Get node mglobal's value, rFeat->mglobal is guaranteed
 	// to be non-NULL by gfx_render_feat_type_push_!
 	const float* pmglobal = dirty ?
 		gfx_value_prop_get(rFeat->mglobal) : NULL;
 
+#if !defined (NDEBUG)
+	// Validate mglobal value return.
+	if (dirty && pmglobal == NULL)
+		gfx_log_warn(
+			"Could not get 'mglobal' property value from node, "
+			"render feature will not call its updaters.");
+#endif
+
+	// Do not reset, we have not updated!
 	if (pmglobal == NULL && !visibleDirty)
-		goto reset;
+		return;
 
 	// Set visible & call all updaters.
 	if (rFeat->render.count == 1)
@@ -100,8 +105,8 @@ static void gfx_rfeat_process_(GFXFeature* feat, GFXNode* node)
 	}
 
 	// Reset the dirty flags.
-reset:
-	rFeat->base.dirty = 0;
+	// Do not reset dirty if invisible, as we have not updated!
+	rFeat->base.dirty = rFeat->base.dirty && !visible;
 	rFeat->visible.old = rFeat->visible.new;
 }
 
@@ -113,12 +118,9 @@ static bool gfx_rfeat_visible_set_(GFXValueProperty* prop, const void* values)
 	GFXRenderFeat* feat = GFX_OBJ_FROM_FIELD(prop, GFXRenderFeat, visible.prop);
 	const bool flag = *(const bool*)values;
 
+	// Simply set the new flag.
+	// Dirty flag is independent of visibility.
 	feat->visible.new = flag;
-
-	// Also flag the node mglobal dirty if becoming visible.
-	// We need to do this because we do not update when invisible!
-	if (flag && feat->visible.old != flag)
-		feat->base.dirty = 1;
 
 	return 1;
 }
