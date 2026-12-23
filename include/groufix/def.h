@@ -10,6 +10,8 @@
 #ifndef GFX_DEF_H
 #define GFX_DEF_H
 
+// IWYU pragma: always_keep
+
 // IWYU pragma: begin_exports
 
 #include <assert.h>
@@ -127,9 +129,9 @@
  * Describe member field as zero initialized in C++ mode.
  */
 #if defined (__cplusplus)
-	#define GFX_SUPPRESS(field) field = {};
+	#define GFX_SUPPRESS(member) member = {};
 #else
-	#define GFX_SUPPRESS(field) field;
+	#define GFX_SUPPRESS(member) member;
 #endif
 
 
@@ -144,6 +146,18 @@
 		struct member; \
 		struct member name;
 #endif
+
+
+/**
+ * Get pointer to a struct from pointer to one of its member fields.
+ * Defined as follows:
+ * struct Type { ... FieldType field; ... };
+ * ...
+ * struct Type obj;
+ * assert(&obj == GFX_OBJ_FROM_FIELD(&obj->field, struct Type, field))
+ */
+#define GFX_OBJ_FROM_FIELD(ptr, type_, member_) \
+	((type_*)((char*)(ptr) - offsetof(type_, member_)))
 
 
 /**

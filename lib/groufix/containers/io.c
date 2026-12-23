@@ -40,7 +40,7 @@ static long long gfx_stdnul_(const GFXWriter* str, const void* data, size_t len)
  */
 static long long gfx_bin_reader_len_(const GFXReader* str)
 {
-	GFXBinReader* reader = GFX_IO_OBJ(str, GFXBinReader, reader);
+	GFXBinReader* reader = GFX_OBJ_FROM_FIELD(str, GFXBinReader, reader);
 
 	return (long long)reader->len;
 }
@@ -50,7 +50,7 @@ static long long gfx_bin_reader_len_(const GFXReader* str)
  */
 static long long gfx_bin_reader_read_(const GFXReader* str, void* data, size_t len)
 {
-	GFXBinReader* reader = GFX_IO_OBJ(str, GFXBinReader, reader);
+	GFXBinReader* reader = GFX_OBJ_FROM_FIELD(str, GFXBinReader, reader);
 
 	// Read all bytes.
 	len = GFX_MIN(len, reader->len - reader->pos);
@@ -70,7 +70,7 @@ static long long gfx_bin_reader_read_(const GFXReader* str, void* data, size_t l
  */
 static const void* gfx_bin_reader_get_(const GFXReader* str)
 {
-	GFXBinReader* reader = GFX_IO_OBJ(str, GFXBinReader, reader);
+	GFXBinReader* reader = GFX_OBJ_FROM_FIELD(str, GFXBinReader, reader);
 
 	return reader->bin;
 }
@@ -80,7 +80,7 @@ static const void* gfx_bin_reader_get_(const GFXReader* str)
  */
 static long long gfx_string_reader_len_(const GFXReader* str)
 {
-	GFXStringReader* reader = GFX_IO_OBJ(str, GFXStringReader, reader);
+	GFXStringReader* reader = GFX_OBJ_FROM_FIELD(str, GFXStringReader, reader);
 
 	return (long long)strlen(reader->str);
 }
@@ -90,7 +90,7 @@ static long long gfx_string_reader_len_(const GFXReader* str)
  */
 static long long gfx_string_reader_read_(const GFXReader* str, void* data, size_t len)
 {
-	GFXStringReader* reader = GFX_IO_OBJ(str, GFXStringReader, reader);
+	GFXStringReader* reader = GFX_OBJ_FROM_FIELD(str, GFXStringReader, reader);
 
 	// Read all characters.
 	size_t pos = 0;
@@ -109,7 +109,7 @@ static long long gfx_string_reader_read_(const GFXReader* str, void* data, size_
  */
 static const void* gfx_string_reader_get_(const GFXReader* str)
 {
-	GFXStringReader* reader = GFX_IO_OBJ(str, GFXStringReader, reader);
+	GFXStringReader* reader = GFX_OBJ_FROM_FIELD(str, GFXStringReader, reader);
 
 	return (const void*)reader->str;
 }
@@ -119,7 +119,7 @@ static const void* gfx_string_reader_get_(const GFXReader* str)
  */
 static long long gfx_buf_writer_write_(const GFXWriter* str, const void* data, size_t len)
 {
-	GFXBufWriter* writer = GFX_IO_OBJ(str, GFXBufWriter, writer);
+	GFXBufWriter* writer = GFX_OBJ_FROM_FIELD(str, GFXBufWriter, writer);
 
 	size_t written = 0;
 
@@ -177,7 +177,7 @@ static long long gfx_buf_writer_write_(const GFXWriter* str, const void* data, s
  */
 static long long gfx_file_len_(const GFXReader* str)
 {
-	GFXFile* file = GFX_IO_OBJ(str, GFXFile, reader);
+	GFXFile* file = GFX_OBJ_FROM_FIELD(str, GFXFile, reader);
 	if (file->handle == NULL) return -1;
 
 	// Get current position.
@@ -208,7 +208,7 @@ static long long gfx_file_len_(const GFXReader* str)
  */
 static long long gfx_file_read_(const GFXReader* str, void* data, size_t len)
 {
-	GFXFile* file = GFX_IO_OBJ(str, GFXFile, reader);
+	GFXFile* file = GFX_OBJ_FROM_FIELD(str, GFXFile, reader);
 	if (file->handle == NULL) return -1;
 
 	size_t ret = fread(data, 1, len, file->handle);
@@ -228,7 +228,7 @@ static const void* gfx_file_get_(const GFXReader* str)
  */
 static long long gfx_file_write_(const GFXWriter* str, const void* data, size_t len)
 {
-	GFXFile* file = GFX_IO_OBJ(str, GFXFile, writer);
+	GFXFile* file = GFX_OBJ_FROM_FIELD(str, GFXFile, writer);
 	if (file->handle == NULL) return -1;
 
 	size_t ret = fwrite(data, 1, len, file->handle);
@@ -240,7 +240,7 @@ static long long gfx_file_write_(const GFXWriter* str, const void* data, size_t 
  */
 static const GFXReader* gfx_file_includer_resolve_(const GFXIncluder* inc, const char* uri)
 {
-	GFXFileIncluder* includer = GFX_IO_OBJ(inc, GFXFileIncluder, includer);
+	GFXFileIncluder* includer = GFX_OBJ_FROM_FIELD(inc, GFXFileIncluder, includer);
 
 	// Append the URI to the includer's path.
 	char* path = malloc(strlen(includer->path) + strlen(uri) + 1);
@@ -278,7 +278,7 @@ static const GFXReader* gfx_file_includer_resolve_(const GFXIncluder* inc, const
  */
 static void gfx_file_includer_release_(const GFXIncluder* inc, const GFXReader* str)
 {
-	GFXFile* file = GFX_IO_OBJ(str, GFXFile, reader);
+	GFXFile* file = GFX_OBJ_FROM_FIELD(str, GFXFile, reader);
 
 	gfx_file_clear(file);
 	free(file);

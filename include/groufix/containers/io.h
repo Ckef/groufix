@@ -132,18 +132,6 @@ GFX_API const GFXWriter gfx_io_stdnul;
 
 
 /**
- * Get pointer to an object from pointer to its IO object member.
- * Defined as follows:
- * struct Type { ... (GFXReader|GFXWriter|GFXIncluder) str; ... };
- * ...
- * struct Type stream;
- * assert(&stream == GFX_IO_OBJ(&stream->str, struct Type, str))
- */
-#define GFX_IO_OBJ(str, type_, member_) \
-	((type_*)((const char*)(str) - offsetof(type_, member_)))
-
-
-/**
  * Shorthand to call the len function.
  * @return Negative if the length is unknown, or infinite.
  */

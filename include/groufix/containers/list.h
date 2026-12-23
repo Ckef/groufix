@@ -36,18 +36,6 @@ typedef struct GFXList
 
 
 /**
- * Get pointer to a struct (element) from pointer to its GFXListNode member.
- * Defined as follows:
- * struct Type { ... GFXListNode node; ... };
- * ...
- * struct Type elem;
- * assert(&elem == GFX_LIST_ELEM(&elem->node, struct Type, node))
- */
-#define GFX_LIST_ELEM(node, type_, member_) \
-	((type_*)((char*)(node) - offsetof(type_, member_)))
-
-
-/**
  * Initializes a list.
  * @param list Cannot be NULL.
  */

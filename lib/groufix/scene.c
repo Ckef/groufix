@@ -6,7 +6,8 @@
  * www     : <www.vuzzel.nl>
  */
 
-#include "groufix/scene.h"
+#include "groufix/core/log.h"
+#include "groufix/scene/interop.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -57,6 +58,94 @@ static int gfx_scene_cmp_nodes_(const GFXNode* l, const GFXNode* r)
 #include "groufix/sort.h"
 
 
+/****************************
+ * Process all nodes in the dirty list of a scene.
+ * @param scene Cannot be NULL.
+ */
+static void gfx_scene_process_dirty_(GFXScene* scene)
+{
+	assert(scene != NULL);
+
+	// Loop over all nodes in the dirty list.
+	while (scene->dirty.head != NULL)
+	{
+		GFXNode* node =
+			GFX_OBJ_FROM_FIELD(scene->dirty.head, GFXNode, feats.dirty);
+
+		// Unlink node from the dirty list.
+		// Do this first, process callbacks may modify the dirty list!
+		gfx_list_erase(&scene->dirty, scene->dirty.head);
+		node->feats.dirty.next = &node->feats.dirty;
+
+		// Loop over all features of the node
+		// and call their process callbacks, if set.
+		for (
+			GFXFeature* feat = node->feats.first;
+			feat != NULL;
+			feat = feat->next)
+		{
+			if (feat->process != NULL) feat->process(feat, node);
+		}
+	}
+}
+
+/****************************/
+bool gfx_scene_add_process_node_(GFXScene* scene, GFXNode* node)
+{
+	assert(scene != NULL);
+	assert(node != NULL);
+	assert(node->scene == scene);
+
+	// If removed, simply un-remove.
+	// The 'removed' dict might contain invalidated pointers, but if one of
+	// those happens to match the node we're inserting, there is no difference.
+	// Just remove it from the dict, it's still in the list.
+	if (gfx_dict_erase(&scene->process.removed, node) == NULL)
+	{
+		// If it wasn't removed, add it to the list.
+		if (!gfx_vec_push(&scene->process.list, 1, &node))
+		{
+			gfx_log_fatal(
+				"Could not add a node to a scene's process list, "
+				"node will not be processed...");
+
+			return 0;
+		}
+	}
+
+	// Always set dirty, if we un-remove it could have been an old node.
+	scene->process.dirty |= 0x01;
+
+	return 1;
+}
+
+/****************************/
+void gfx_scene_remove_process_node_(GFXScene* scene, GFXNode* node)
+{
+	assert(scene != NULL);
+	assert(node != NULL);
+
+	// Simply add it to the 'removed' dict.
+	// The pointer we add to the dict might become invalidated afterwards.
+	// However this does not matter, we only need its value to remove it
+	// from the list later.
+	if (!gfx_dict_set(&scene->process.removed, node, node))
+	{
+		// If we can't add it to the dict,
+		// search for it in the list and directly remove it.
+		for (size_t i = 0; i < scene->process.list.size; ++i)
+			if (node == *(GFXNode**)gfx_vec_at(&scene->process.list, i))
+			{
+				gfx_vec_erase(&scene->process.list, 1, i);
+				break;
+			}
+
+		// Set dirty, but without re-sorting!
+		scene->process.dirty |= 0x02;
+	}
+}
+
+
 /****************************/
 const GFXNodeType gfx_root_node_type =
 {
@@ -65,6 +154,8 @@ const GFXNodeType gfx_root_node_type =
 
 	.alloc = {
 		.size = 0,
+		.align = 0,
+
 		.init = NULL,
 		.clear = NULL
 	}
@@ -88,6 +179,9 @@ GFX_API bool gfx_scene_init(GFXScene* scene)
 	// Set root's scene pointer so it will propagate.
 	scene->root.scene = scene;
 
+	// Initialize the dirty list.
+	gfx_list_init(&scene->dirty);
+
 	// Initialize the process list.
 	gfx_vec_init(&scene->process.list, sizeof(GFXNode*));
 	gfx_pdict_init(&scene->process.removed);
@@ -107,6 +201,7 @@ GFX_API void gfx_scene_clear(GFXScene* scene)
 	free(scene->process.copy);
 
 	gfx_node_clear(&scene->root);
+	gfx_list_clear(&scene->dirty);
 	gfx_vec_clear(&scene->process.list);
 	gfx_dict_clear(&scene->process.removed);
 
@@ -173,6 +268,9 @@ GFX_API bool gfx_scene_process(GFXScene* scene)
 		scene->process.copy = NULL;
 		scene->process.copySize = 0;
 
+		// Still process dirty nodes though.
+		gfx_scene_process_dirty_(scene);
+
 		return 1;
 	}
 
@@ -215,11 +313,16 @@ GFX_API bool gfx_scene_process(GFXScene* scene)
 	// Process all nodes in order.
 	// Read them from the copy.
 	const size_t size = scene->process.list.size; // May get modified!
-	GFXNode** node = scene->process.copy;
 	GFXProperty* arg = &scene->root.prop;
 
-	for (size_t i = 0; i < size; ++i, ++node)
-		gfx_func_prop_call(&(*node)->process, 1, &arg);
+	for (size_t i = 0; i < size; ++i)
+	{
+		GFXNode* node = scene->process.copy[i];
+		gfx_func_prop_call(&node->process, 1, &arg);
+	}
+
+	// And lastly, process all dirty nodes.
+	gfx_scene_process_dirty_(scene);
 
 	return 1;
 }

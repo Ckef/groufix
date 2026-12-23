@@ -7,10 +7,29 @@
  */
 
 #include "groufix/core/log.h"
-#include "groufix/scene/node.h"
-#include "groufix/scene.h"
-#include "cglm/mat4.h"
-#include <string.h>
+#include "groufix/scene/interop.h"
+
+
+// Checks if a node is in the dirty list of a scene.
+#define GFX_NODE_IS_DIRTY_(node) \
+	(node->feats.dirty.next != &node->feats.dirty)
+
+// Add a node to the dirty list of a scene, iff it needs processing on dirty.
+#define GFX_SCENE_SET_DIRTY_(scene, node) \
+	do { \
+		if (!GFX_NODE_IS_DIRTY_(node) && node->feats.processes > 0) \
+			gfx_list_insert_after( \
+				&(scene)->dirty, &node->feats.dirty, NULL); \
+	} while (0)
+
+// Remove a node from the dirty list of a scene.
+#define GFX_SCENE_UNSET_DIRTY_(scene, node) \
+	do { \
+		if (GFX_NODE_IS_DIRTY_(node)) { \
+			gfx_list_erase(&(scene)->dirty, &node->feats.dirty); \
+			node->feats.dirty.next = &node->feats.dirty; \
+		} \
+	} while (0) \
 
 
 /****************************
@@ -24,7 +43,11 @@ static bool gfx_check_cycles_(GFXNode* node, GFXNode* parent)
 	while (parent != NULL)
 	{
 		// Check if we ended up back at node.
-		if (parent == node) return 0;
+		if (parent == node)
+		{
+			gfx_log_error("A node tree cannot contain cycles.");
+			return 0;
+		}
 
 		// No cycle yet, check parent.
 		parent = gfx_node_get_parent(parent);
@@ -34,11 +57,15 @@ static bool gfx_check_cycles_(GFXNode* node, GFXNode* parent)
 }
 
 /****************************
- * Sets the dirty flag of a node.
- * Silently ignored if node does not have a dirty flag.
+ * Flags a node dirty, adding itself to the dirty list of its scene
+ * and setting its "dirty" property, if they exists.
  */
 static void gfx_node_set_dirty_(GFXNode* node)
 {
+	// Add this node to the dirty list of its scene.
+	if (node->scene != NULL)
+		GFX_SCENE_SET_DIRTY_(node->scene, node);
+
 	// Check if the node's dirty property exists and
 	// is a boolean value property of count 1.
 	GFXValueProperty* dirty =
@@ -55,123 +82,64 @@ static void gfx_node_set_dirty_(GFXNode* node)
 }
 
 /****************************
- * Adds a node to a scene's process list.
- * Assumes node is not yet added to scene!
- * @param scene Cannot be NULL.
- * @param node  Cannot be NULL.
- * @return Zero when out of memory.
- */
-static bool gfx_scene_add_node_(GFXScene* scene, GFXNode* node)
-{
-	assert(scene != NULL);
-	assert(node != NULL);
-
-	// Do nothing if we do not have a process callback.
-	if (node->process.fn == NULL) return 1;
-
-	// If removed, simply un-remove.
-	// The 'removed' dict might contain invalidated pointers, but if one of
-	// those happens to match the node we're inserting, there is no difference.
-	// Just remove it from the dict, it's still in the list.
-	if (gfx_dict_erase(&scene->process.removed, node) == NULL)
-	{
-		// If it wasn't removed, add it to the list.
-		if (!gfx_vec_push(&scene->process.list, 1, &node))
-			return 0;
-	}
-
-	// Always set dirty, if we un-remove it could have been an old node.
-	scene->process.dirty |= 0x01;
-
-	return 1;
-}
-
-/****************************
- * Removes a node from a scene's process list.
- * Assumes node has been added to scene!
- * @param scene Cannot be NULL.
- * @param node  Cannot be NULL.
- */
-static void gfx_scene_remove_node_(GFXScene* scene, GFXNode* node)
-{
-	assert(scene != NULL);
-	assert(node != NULL);
-
-	// If we do not have a process callback, it should already be removed.
-	if (node->process.fn == NULL) return;
-
-	// Simply add it to the 'removed' dict.
-	// The pointer we add to the dict might become invalidated afterwards.
-	// However this does not matter, we only need its value to remove it
-	// from the list later.
-	if (!gfx_dict_set(&scene->process.removed, node, node))
-	{
-		// If we can't add it to the dict,
-		// search for it in the list and directly remove it.
-		for (size_t i = 0; i < scene->process.list.size; ++i)
-			if (node == *(GFXNode**)gfx_vec_at(&scene->process.list, i))
-			{
-				gfx_vec_erase(&scene->process.list, 1, i);
-				break;
-			}
-
-		// Set dirty, but without re-sorting!
-		scene->process.dirty |= 0x02;
-	}
-}
-
-/****************************
- * Sets a node's scene, triggering its enter & leave callbacks and
- * adding or removing it from its scene's process list.
+ * Sets a node's scene, triggering its enter callbacks and
+ * adding it to the process and dirty lists of its scene.
  * Does nothing if node's scene is already set correctly.
  * @param node Cannot be NULL.
- * @return Zero when out of memory.
  *
- * Failure is considered fatal, node will not be processed.
+ * `node` may not have a scene, unless it is `scene` already.
  */
-static bool gfx_node_set_scene_(GFXNode* node, GFXScene* scene)
+static void gfx_node_set_scene_(GFXNode* node, GFXScene* scene)
 {
 	assert(node != NULL);
+	assert(node->scene == NULL || node->scene == scene);
 
-	bool success = 1;
-
+	// Enter new scene.
 	if (node->scene != scene)
 	{
-		// Trigger leave callback before updating & remove from old scene.
-		if (node->scene != NULL)
-		{
-			GFXProperty* arg = &node->scene->root.prop;
-			gfx_func_prop_call(&node->leave, 1, &arg);
-
-			gfx_scene_remove_node_(node->scene, node);
-		}
-
-		// Add to new scene.
-		if (scene != NULL)
-		{
-			// If we fail to add, nothing can be done.
-			if (!gfx_scene_add_node_(scene, node))
-			{
-				gfx_log_fatal(
-					"Could not add a node to a scene's process list, "
-					"node will not be processed...");
-
-				success = 0;
-			}
-		}
-
 		// Set node's scene pointer.
 		node->scene = scene;
 
-		// Trigger enter callback after updating.
-		if (scene != NULL)
-		{
-			GFXProperty* arg = &scene->root.prop;
-			gfx_func_prop_call(&node->enter, 1, &arg);
-		}
-	}
+		// Add to dirty list of new scene.
+		GFX_SCENE_SET_DIRTY_(scene, node);
 
-	return success;
+		// Add to process list of new scene.
+		if (node->process.fn != NULL)
+			gfx_scene_add_process_node_(scene, node);
+
+		// Trigger enter callback after updating.
+		GFXProperty* arg = &scene->root.prop;
+		gfx_func_prop_call(&node->enter, 1, &arg);
+	}
+}
+
+/****************************
+ * Unsets the node's scene, triggering its leave callbacks and
+ * removing it from the process and dirty lists of its scene.
+ * Does nothing if the node's scene is already unset.
+ * @param node Cannot be NULL.
+ */
+static void gfx_node_unset_scene_(GFXNode* node)
+{
+	assert(node != NULL);
+
+	// Leave old scene.
+	if (node->scene != NULL)
+	{
+		// Trigger leave callback before updating.
+		GFXProperty* arg = &node->scene->root.prop;
+		gfx_func_prop_call(&node->leave, 1, &arg);
+
+		// Remove from dirty list of old scene.
+		GFX_SCENE_UNSET_DIRTY_(node->scene, node);
+
+		// Remove from process list of old scene.
+		if (node->process.fn != NULL)
+			gfx_scene_remove_process_node_(node->scene, node);
+
+		// Unset node's scene pointer.
+		node->scene = NULL;
+	}
 }
 
 /****************************
@@ -194,12 +162,12 @@ static void gfx_node_propagate_(GFXNode* node)
 
 		// Unset old scene, potentially triggering leave.
 		if (child->scene != scene)
-			gfx_node_set_scene_(child, NULL);
+			gfx_node_unset_scene_(child);
 
 		// Set depth of this child.
 		child->depth.value = depth;
 
-		// Flag this child as dirty.
+		// Flag this child as dirty, before setting the new scene.
 		gfx_node_set_dirty_(child);
 
 		// Set new scene, potentially triggering enter.
@@ -211,41 +179,11 @@ static void gfx_node_propagate_(GFXNode* node)
 }
 
 /****************************
- * Retrieves the global transform matrix of node's parent.
- * @param node Cannot be NULL.
- * @return Column-major 4x4 matrix, alignment unknown.
- */
-static const float* gfx_node_get_parent_mglobal_(GFXNode* node)
-{
-	assert(node != NULL);
-
-	GFXNode* parent = gfx_node_get_parent(node);
-	if (parent != NULL)
-	{
-		// If we have a parent, check if its mglobal property exists
-		// and is a float value property of the proper count.
-		GFXValueProperty* mglobal =
-			(GFXValueProperty*)gfx_node_get(parent, "mglobal");
-
-		if (
-			mglobal != NULL &&
-			mglobal->prop.type == GFX_PROP_FLOAT &&
-			mglobal->count == sizeof(mat4) / sizeof(float))
-		{
-			// If so, get its values.
-			return gfx_value_prop_get(mglobal);
-		}
-	}
-
-	return NULL;
-}
-
-/****************************
  * GFXNode.name setter implementation.
  */
 static bool gfx_node_name_set_(GFXStringProperty* prop, const char* str)
 {
-	GFXNode* node = GFX_PROP_OBJ(prop, GFXNode, name);
+	GFXNode* node = GFX_OBJ_FROM_FIELD(prop, GFXNode, name);
 
 	return gfx_string_prop_store(&node->name, str);
 }
@@ -255,7 +193,7 @@ static bool gfx_node_name_set_(GFXStringProperty* prop, const char* str)
  */
 static bool gfx_node_parent_set_(GFXLinkProperty* prop, GFXProperty* follow)
 {
-	GFXNode* node = GFX_PROP_OBJ(prop, GFXNode, parent);
+	GFXNode* node = GFX_OBJ_FROM_FIELD(prop, GFXNode, parent);
 	GFXNode* parent = (GFXNode*)follow;
 	const size_t currIndex = node->index.value;
 	GFXScene* newScene = NULL;
@@ -275,7 +213,7 @@ static bool gfx_node_parent_set_(GFXLinkProperty* prop, GFXProperty* follow)
 	if (parent == NULL)
 	{
 		// Unset old scene, potentially triggering leave.
-		gfx_node_set_scene_(node, NULL);
+		gfx_node_unset_scene_(node);
 
 		// Reset depth & index if removing parent.
 		node->depth.value = 0;
@@ -288,7 +226,7 @@ static bool gfx_node_parent_set_(GFXLinkProperty* prop, GFXProperty* follow)
 		const bool diffScene = currScene != newScene;
 
 		// Unset old scene, potentially triggering leave.
-		if (diffScene) gfx_node_set_scene_(node, NULL);
+		if (diffScene) gfx_node_unset_scene_(node);
 
 		// If new parent, add node as a child to it.
 		if (!gfx_list_prop_add(&parent->children, &node->prop))
@@ -330,7 +268,7 @@ static bool gfx_node_parent_set_(GFXLinkProperty* prop, GFXProperty* follow)
 	// Set new parent.
 	node->parent.follow = follow;
 
-	// Flag this node as dirty.
+	// Flag this node as dirty, before setting the new scene.
 	gfx_node_set_dirty_(node);
 
 	// Set new scene, potentially triggering enter.
@@ -347,7 +285,7 @@ static bool gfx_node_parent_set_(GFXLinkProperty* prop, GFXProperty* follow)
  */
 static bool gfx_node_children_set_(GFXListProperty* prop, GFXProperty* item, size_t index)
 {
-	GFXNode* node = GFX_PROP_OBJ(prop, GFXNode, children);
+	GFXNode* node = GFX_OBJ_FROM_FIELD(prop, GFXNode, children);
 	GFXNode* child = (GFXNode*)item;
 
 	// Validate item is a node.
@@ -378,7 +316,7 @@ static bool gfx_node_children_set_(GFXListProperty* prop, GFXProperty* item, siz
  */
 static bool gfx_node_enter_set_(GFXFuncProperty* prop, GFXFuncPropertyFn fn, intmax_t ctx)
 {
-	GFXNode* node = GFX_PROP_OBJ(prop, GFXNode, enter);
+	GFXNode* node = GFX_OBJ_FROM_FIELD(prop, GFXNode, enter);
 
 	node->enter.fn = fn;
 	node->enter.ctx = ctx;
@@ -391,7 +329,7 @@ static bool gfx_node_enter_set_(GFXFuncProperty* prop, GFXFuncPropertyFn fn, int
  */
 static bool gfx_node_leave_set_(GFXFuncProperty* prop, GFXFuncPropertyFn fn, intmax_t ctx)
 {
-	GFXNode* node = GFX_PROP_OBJ(prop, GFXNode, leave);
+	GFXNode* node = GFX_OBJ_FROM_FIELD(prop, GFXNode, leave);
 
 	node->leave.fn = fn;
 	node->leave.ctx = ctx;
@@ -404,23 +342,21 @@ static bool gfx_node_leave_set_(GFXFuncProperty* prop, GFXFuncPropertyFn fn, int
  */
 static bool gfx_node_process_set_(GFXFuncProperty* prop, GFXFuncPropertyFn fn, intmax_t ctx)
 {
-	GFXNode* node = GFX_PROP_OBJ(prop, GFXNode, process);
+	GFXNode* node = GFX_OBJ_FROM_FIELD(prop, GFXNode, process);
 	GFXScene* scene = node->scene;
 
-	// Determine whether we remove or add a process callback.
-	const bool addFn = node->process.fn == NULL && fn != NULL;
-	const bool removeFn = node->process.fn != NULL && fn == NULL;
+	if (scene != NULL)
+	{
+		// Remove from or add to the current scene's process list.
+		if (node->process.fn == NULL && fn != NULL)
+			gfx_scene_add_process_node_(scene, node);
 
-	// To be removed from the current scene's process list.
-	if (scene != NULL && removeFn)
-		gfx_scene_remove_node_(scene, node);
+		else if (node->process.fn != NULL && fn == NULL)
+			gfx_scene_remove_process_node_(scene, node);
+	}
 
 	node->process.fn = fn;
 	node->process.ctx = ctx;
-
-	// To be added to the current scene's process list.
-	if (scene != NULL && addFn)
-		gfx_scene_add_node_(scene, node);
 
 	return 1;
 }
@@ -430,7 +366,7 @@ static bool gfx_node_process_set_(GFXFuncProperty* prop, GFXFuncPropertyFn fn, i
  */
 static const void* gfx_node_depth_get_(GFXValueProperty* prop)
 {
-	GFXNode* node = GFX_PROP_OBJ(prop, GFXNode, depth.prop);
+	GFXNode* node = GFX_OBJ_FROM_FIELD(prop, GFXNode, depth.prop);
 
 	return &node->depth.value;
 }
@@ -440,7 +376,7 @@ static const void* gfx_node_depth_get_(GFXValueProperty* prop)
  */
 static bool gfx_node_index_set_(GFXValueProperty* prop, const void* values)
 {
-	GFXNode* node = GFX_PROP_OBJ(prop, GFXNode, index.prop);
+	GFXNode* node = GFX_OBJ_FROM_FIELD(prop, GFXNode, index.prop);
 	GFXNode* parent = gfx_node_get_parent(node);
 	const size_t to = *(const size_t*)values;
 	const size_t from = node->index.value;
@@ -481,181 +417,9 @@ static bool gfx_node_index_set_(GFXValueProperty* prop, const void* values)
  */
 static const void* gfx_node_index_get_(GFXValueProperty* prop)
 {
-	GFXNode* node = GFX_PROP_OBJ(prop, GFXNode, index.prop);
+	GFXNode* node = GFX_OBJ_FROM_FIELD(prop, GFXNode, index.prop);
 
 	return &node->index.value;
-}
-
-/****************************
- * GFXSpatialNode.dirty.prop setter implementation.
- */
-static bool gfx_snode_dirty_set_(GFXValueProperty* prop, const void* values)
-{
-	GFXSpatialNode* node = GFX_PROP_OBJ(prop, GFXSpatialNode, dirty.prop);
-	const bool flag = *(const bool*)values;
-
-	// ONLY set the transform dirty flag if setting to 1.
-	// This way we will get propagation updates from the parent,
-	// but matrix updates still happen when reset by the user.
-	if (flag) node->mdirty = 1;
-	node->dirty.value = flag;
-
-	return 1;
-}
-
-/****************************
- * GFXSpatialNode.dirty.prop getter implementation.
- */
-static const void* gfx_snode_dirty_get_(GFXValueProperty* prop)
-{
-	GFXSpatialNode* node = GFX_PROP_OBJ(prop, GFXSpatialNode, dirty.prop);
-
-	// Only output the public dirty property.
-	// This way this and child nodes can use and reset the dirty flag
-	// themselves, even when mgobal is retrieved somewhere else.
-	return &node->dirty.value;
-}
-
-/****************************
- * GFXSpatialNode.mglobal.prop setter implementation.
- */
-static bool gfx_snode_mglobal_set_(GFXValueProperty* prop, const void* values)
-{
-	GFXSpatialNode* node = GFX_PROP_OBJ(prop, GFXSpatialNode, mglobal.prop);
-
-	// Update local transform matrix if changed.
-	// Do not postpone this update to reduce matrix operations;
-	// we need the local transform to be up to date when changes
-	// occur from higher up in the node's tree!
-	// If flagged dirty, always update, outdated stored values!
-	const bool dirty = node->mdirty || memcmp(
-		node->mglobal.values,
-		values,
-		sizeof(node->mglobal.values)) != 0;
-
-	if (dirty)
-	{
-		// Directly copy to the stored values.
-		glm_mat4_make(
-			values,
-			*(mat4*)&node->mglobal.values);
-
-		// own mlocal = (parent mglobal)^-1 * own mglobal
-		// See if we have a parent mglobal.
-		const float* pmglobal =
-			gfx_node_get_parent_mglobal_(&node->base);
-
-		if (pmglobal != NULL)
-		{
-			// If we have parent mglobal values, calculate own mlocal.
-			// pmglobal has unknown alignment, copy to local variable.
-			mat4 pGlobal;
-			glm_mat4_make(pmglobal, pGlobal);
-			glm_mat4_inv(pGlobal, pGlobal);
-			glm_mat4_mul(pGlobal,
-				*(mat4*)&node->mglobal.values,
-				*(mat4*)&node->mlocal.values);
-		}
-		else
-		{
-			// Simply copy mglobal to mlocal if we have no parent values.
-			glm_mat4_copy(
-				*(mat4*)&node->mglobal.values,
-				*(mat4*)&node->mlocal.values);
-		}
-
-		// Lazily propagate if values changed.
-		// Always reset own transform dirty flag, but do set public dirty!
-		if (!node->mdirty)
-			node->dirty.value = 1,
-			gfx_node_propagate_(&node->base);
-		else
-			node->mdirty = 0;
-	}
-
-	return 1;
-}
-
-/****************************
- * GFXSpatialNode.mglobal.prop getter implementation.
- */
-static const void* gfx_snode_mglobal_get_(GFXValueProperty* prop)
-{
-	GFXSpatialNode* node = GFX_PROP_OBJ(prop, GFXSpatialNode, mglobal.prop);
-
-	// Update global transform matrix if flagged as dirty.
-	if (node->mdirty)
-	{
-		// own mglobal = parent mglobal * own mlocal.
-		// See if we have a parent mglobal.
-		const float* pmglobal =
-			gfx_node_get_parent_mglobal_(&node->base);
-
-		if (pmglobal != NULL)
-		{
-			// If we have parent mglobal values, calculate own mglobal.
-			// pmglobal has unknown alignment, copy to local variable.
-			mat4 pGlobal;
-			glm_mat4_make(pmglobal, pGlobal);
-			glm_mat4_mul(pGlobal,
-				*(mat4*)&node->mlocal.values,
-				*(mat4*)&node->mglobal.values);
-		}
-		else
-		{
-			// Simply copy mlocal to mglobal if we have no parent values.
-			glm_mat4_copy(
-				*(mat4*)&node->mlocal.values,
-				*(mat4*)&node->mglobal.values);
-		}
-
-		// Reset transform dirty flag.
-		node->mdirty = 0;
-	}
-
-	return node->mglobal.values;
-}
-
-/****************************
- * GFXSpatialNode.mlocal.prop setter implementation.
- */
-static bool gfx_snode_mlocal_set_(GFXValueProperty* prop, const void* values)
-{
-	GFXSpatialNode* node = GFX_PROP_OBJ(prop, GFXSpatialNode, mlocal.prop);
-
-	// Compare stored & given values.
-	const bool equal = memcmp(
-		node->mlocal.values,
-		values,
-		sizeof(node->mlocal.values)) == 0;
-
-	if (!equal)
-	{
-		// Directly copy to the stored values.
-		glm_mat4_make(
-			values,
-			*(mat4*)&node->mlocal.values);
-
-		// Lazily flag dirty & propagate.
-		if (!node->mdirty)
-		{
-			node->mdirty = 1;
-			node->dirty.value = 1;
-			gfx_node_propagate_(&node->base);
-		}
-	}
-
-	return 1;
-}
-
-/****************************
- * GFXSpatialNode.mlocal.prop getter implementation.
- */
-static const void* gfx_snode_mlocal_get_(GFXValueProperty* prop)
-{
-	GFXSpatialNode* node = GFX_PROP_OBJ(prop, GFXSpatialNode, mlocal.prop);
-
-	return node->mlocal.values;
 }
 
 /****************************
@@ -674,22 +438,6 @@ static void gfx_node_type_clear_(void* node, const GFXNodeType* type)
 	gfx_node_clear(node);
 }
 
-/****************************
- * gfx_spatial_node_type implementation of the alloc.init function.
- */
-static bool gfx_spatial_node_type_init_(void* node, const char* name, const GFXNodeType* type)
-{
-	return gfx_snode_init(node, name);
-}
-
-/****************************
- * gfx_spatial_node_type implementation of the alloc.clear function.
- */
-static void gfx_spatial_node_type_clear_(void* node, const GFXNodeType* type)
-{
-	gfx_snode_clear(node);
-}
-
 
 /****************************/
 const GFXNodeType gfx_node_type =
@@ -699,22 +447,10 @@ const GFXNodeType gfx_node_type =
 
 	.alloc = {
 		.size = sizeof(GFXNode),
+		.align = alignof(GFXNode),
+
 		.init = gfx_node_type_init_,
 		.clear = gfx_node_type_clear_
-	}
-};
-
-
-/****************************/
-const GFXNodeType gfx_spatial_node_type =
-{
-	.name = "SpatialNode",
-	.inherits = GFX_NODE_TYPE,
-
-	.alloc = {
-		.size = sizeof(GFXSpatialNode),
-		.init = gfx_spatial_node_type_init_,
-		.clear = gfx_spatial_node_type_clear_
 	}
 };
 
@@ -725,6 +461,7 @@ GFX_API bool gfx_node_init(GFXNode* node, const char* name)
 	assert(node != NULL);
 
 	node->prop.type = GFX_PROP_NODE;
+	node->type = GFX_NODE_TYPE;
 
 	// First initialize name, may need to allocate.
 	if (gfx_string_prop_init(&node->name, name, gfx_node_name_set_) == NULL)
@@ -733,7 +470,10 @@ GFX_API bool gfx_node_init(GFXNode* node, const char* name)
 	// Initialize the rest of the node.
 	gfx_sdict_init(&node->properties);
 	node->scene = NULL;
-	node->type = GFX_NODE_TYPE;
+
+	node->feats.first = NULL;
+	node->feats.processes = 0;
+	node->feats.dirty.next = &node->feats.dirty;
 
 	gfx_link_prop(&node->parent, NULL, gfx_node_parent_set_);
 	gfx_list_prop_init(&node->children, gfx_node_children_set_);
@@ -787,6 +527,9 @@ GFX_API void gfx_node_clear(GFXNode* node)
 		gfx_node_set_parent(child, NULL);
 	}
 
+	// Pop all features.
+	while (gfx_node_pop_feat(node) != NULL);
+
 	// Clear all other things.
 	gfx_string_prop_clear(&node->name);
 	gfx_dict_clear(&node->properties);
@@ -796,56 +539,85 @@ GFX_API void gfx_node_clear(GFXNode* node)
 }
 
 /****************************/
-GFX_API bool gfx_snode_init(GFXSpatialNode* node, const char* name)
+GFX_API bool gfx_node_push_feat(GFXNode* node, GFXFeature* feat)
 {
 	assert(node != NULL);
+	assert(feat != NULL);
+	assert(feat->type != NULL);
 
-	if (!gfx_node_init(&node->base, name))
-		return 0;
+	const GFXFeatureType* type = feat->type;
 
-	node->base.type = GFX_SPATIAL_NODE_TYPE;
+	// Link the feature into the node.
+	feat->next = node->feats.first;
+	node->feats.first = feat;
 
-	// Initialize (public) dirty flag property.
-	gfx_bool_prop(
-		&node->dirty.prop, 1,
-		gfx_snode_dirty_set_,
-		gfx_snode_dirty_get_);
+	// Trigger the push callback of the feature's type.
+	if (type->node.push != NULL)
+	{
+		if (!type->node.push(feat, node))
+		{
+			// If the push callback failed, undo.
+			node->feats.first = feat->next;
+			return 0;
+		}
+	}
 
-	node->mdirty = 0;
-	node->dirty.value = 0;
+	// Increase processes count.
+	if (feat->process != NULL)
+		++node->feats.processes;
 
-	// Initialize global transform matrix property.
-	gfx_float_prop(
-		&node->mglobal.prop,
-		sizeof(node->mglobal.values) / sizeof(float),
-		gfx_snode_mglobal_set_,
-		gfx_snode_mglobal_get_);
-
-	glm_mat4_identity(*(mat4*)&node->mglobal.values);
-
-	// Initialize local transform matrix property.
-	gfx_float_prop(
-		&node->mlocal.prop,
-		sizeof(node->mlocal.values) / sizeof(float),
-		gfx_snode_mlocal_set_,
-		gfx_snode_mlocal_get_);
-
-	glm_mat4_identity(*(mat4*)&node->mlocal.values);
-
-	// Set all properties.
-	gfx_node_set(&node->base, &node->dirty.prop.prop, "dirty");
-	gfx_node_set(&node->base, &node->mglobal.prop.prop, "mglobal");
-	gfx_node_set(&node->base, &node->mlocal.prop.prop, "mlocal");
+	// Add this node to the dirty list of its scene.
+	if (node->scene != NULL)
+		GFX_SCENE_SET_DIRTY_(node->scene, node);
 
 	return 1;
 }
 
 /****************************/
-GFX_API void gfx_snode_clear(GFXSpatialNode* node)
+GFX_API GFXFeature* gfx_node_pop_feat(GFXNode* node)
 {
 	assert(node != NULL);
 
-	gfx_node_clear(&node->base);
+	// No linked features.
+	if (node->feats.first == NULL)
+		return NULL;
 
-	// Leave all values, node is invalidated.
+	GFXFeature* feat = node->feats.first;
+	const GFXFeatureType* type = feat->type;
+
+	// Unlink the feature from the node.
+	// feat->next is not reset, does not need to be set for next push!
+	node->feats.first = feat->next;
+
+	// Trigger the pop callback of the feature's type.
+	if (type->node.pop != NULL)
+		type->node.pop(feat, node);
+
+	// Decrease processes count.
+	if (feat->process != NULL)
+		--node->feats.processes;
+
+	// Remove this node from the dirty list of its scene.
+	// Only do so if it does not need processing on dirty anymore,
+	// i.e. when there are no more features with a process callback.
+	if (node->scene != NULL && node->feats.processes == 0)
+		GFX_SCENE_UNSET_DIRTY_(node->scene, node);
+
+	return feat;
+}
+
+/****************************/
+GFX_API void gfx_node_propagate_dirty(GFXNode* node)
+{
+	assert(node != NULL);
+
+	// Flag this node as dirty.
+	gfx_node_set_dirty_(node);
+
+	// Loop over all children & propagate.
+	for (size_t i = 0; i < node->children.items.size; ++i)
+	{
+		GFXNode* child = gfx_node_get_child(node, i);
+		gfx_node_propagate_dirty(child);
+	}
 }

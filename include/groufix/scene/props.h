@@ -113,8 +113,7 @@ typedef struct GFXStringProperty
  * Function property function definition.
  */
 typedef int (*GFXFuncPropertyFn)(GFXProperty* this,
-                                 size_t numArgs, GFXProperty** args,
-                                 intmax_t ctx);
+                                 size_t numArgs, GFXProperty** args, intmax_t ctx);
 
 
 /**
@@ -131,22 +130,6 @@ typedef struct GFXFuncProperty
 	bool (*set)(struct GFXFuncProperty* prop, GFXFuncPropertyFn fn, intmax_t ctx);
 
 } GFXFuncProperty;
-
-
-/****************************
- * Property initialization and handling.
- ****************************/
-
-/**
- * Get pointer to an object from pointer to its property member.
- * Defined as follows:
- * struct Type { ... (GFXProperty|GFX*Property|...) prop; ... };
- * ...
- * struct Type obj;
- * assert(&obj == GFX_PROP_OBJ(&obj->prop, struct Type, prop))
- */
-#define GFX_PROP_OBJ(prop, type_, member_) \
-	((type_*)((const char*)(prop) - offsetof(type_, member_)))
 
 
 /**
