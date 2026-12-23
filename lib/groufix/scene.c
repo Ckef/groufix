@@ -268,7 +268,7 @@ GFX_API bool gfx_scene_process(GFXScene* scene)
 		scene->process.copy = NULL;
 		scene->process.copySize = 0;
 
-		// Lastly, process dirty nodes.
+		// Still process dirty nodes though.
 		gfx_scene_process_dirty_(scene);
 
 		return 1;

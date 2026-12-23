@@ -71,6 +71,20 @@ GFX_API void gfx_rfeat_init(GFXRenderFeat* feat);
 GFX_API void gfx_rfeat_clear(GFXRenderFeat* feat);
 
 /**
+ * Retrieves whether a render feature is visible or not.
+ * @param feat Cannot be NULL.
+ * @return Zero if feat does not store any cull list elements.
+ */
+GFX_API bool gfx_rfeat_is_visible(GFXRenderFeat* feat);
+
+/**
+ * Sets the visibility of all cull list elements stored at a render feature.
+ * Does nothing if feat does not store any cull list elements.
+ * @param feat Cannot be NULL.
+ */
+GFX_API void gfx_rfeat_set_visible(GFXRenderFeat* feat, bool visible);
+
+/**
  * Adds a new cull (not render!) list element to a render feature.
  * @param feat   Cannot be NULL.
  * @param update Cannot be NULL.
@@ -118,20 +132,6 @@ GFX_API bool gfx_rfeat_render_list_push(GFXRenderFeat* feat,
  * @return Element data as returned by gfx_cull_list_get.
  */
 GFX_API void* gfx_rfeat_get(GFXRenderFeat* feat, size_t index);
-
-/**
- * Retrieves whether a render feature is visible or not.
- * @param feat Cannot be NULL.
- * @return Zero if feat does not store any cull list elements.
- */
-GFX_API bool gfx_rfeat_is_visible(GFXRenderFeat* feat);
-
-/**
- * Sets the visibility of a render feature,
- * setting it of all cull list elements stored at the feature.
- * @param feat Cannot be NULL.
- */
-GFX_API void gfx_rfeat_set_visible(GFXRenderFeat* feat, bool visible);
 
 
 #endif

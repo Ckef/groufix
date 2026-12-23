@@ -201,6 +201,50 @@ GFX_API void gfx_rfeat_clear(GFXRenderFeat* feat)
 	feat->render.count = 0;
 }
 
+/****************************/
+GFX_API bool gfx_rfeat_is_visible(GFXRenderFeat* feat)
+{
+	assert(feat != NULL);
+
+	if (feat->render.count == 1)
+	{
+		// Get visibility from a single element.
+		return gfx_cull_list_is_visible(
+			feat->render.list, feat->render.ind);
+	}
+
+	else if (feat->render.count > 1)
+	{
+		// Get visibility from the first of multiple elements.
+		GFXListElem_* elem = gfx_vec_at(&feat->render.multiple, 0);
+		return gfx_cull_list_is_visible(elem->list, elem->ind);
+	}
+
+	return 0;
+}
+
+/****************************/
+GFX_API void gfx_rfeat_set_visible(GFXRenderFeat* feat, bool visible)
+{
+	assert(feat != NULL);
+
+	if (feat->render.count == 1)
+	{
+		// Set visibility of a single element.
+		gfx_cull_list_set_visible(
+			feat->render.list, feat->render.ind, visible);
+	}
+	else
+	{
+		// Set visibility all multiple elements.
+		for (size_t i = 0; i < feat->render.multiple.size; ++i)
+		{
+			GFXListElem_* elem = gfx_vec_at(&feat->render.multiple, i);
+			gfx_cull_list_set_visible(elem->list, elem->ind, visible);
+		}
+	}
+}
+
 /****************************
  * References a new cull list element at the render feature.
  * @param feat Cannot be NULL.
@@ -370,49 +414,5 @@ GFX_API void* gfx_rfeat_get(GFXRenderFeat* feat, size_t index)
 		// Get element data from one of multiple elements.
 		GFXListElem_* elem = gfx_vec_at(&feat->render.multiple, index);
 		return gfx_cull_list_get(elem->list, elem->ind);
-	}
-}
-
-/****************************/
-GFX_API bool gfx_rfeat_is_visible(GFXRenderFeat* feat)
-{
-	assert(feat != NULL);
-
-	if (feat->render.count == 1)
-	{
-		// Get visibility from a single element.
-		return gfx_cull_list_is_visible(
-			feat->render.list, feat->render.ind);
-	}
-
-	else if (feat->render.count > 1)
-	{
-		// Get visibility from the first of multiple elements.
-		GFXListElem_* elem = gfx_vec_at(&feat->render.multiple, 0);
-		return gfx_cull_list_is_visible(elem->list, elem->ind);
-	}
-
-	return 0;
-}
-
-/****************************/
-GFX_API void gfx_rfeat_set_visible(GFXRenderFeat* feat, bool visible)
-{
-	assert(feat != NULL);
-
-	if (feat->render.count == 1)
-	{
-		// Set visibility of a single element.
-		gfx_cull_list_set_visible(
-			feat->render.list, feat->render.ind, visible);
-	}
-	else
-	{
-		// Set visibility all multiple elements.
-		for (size_t i = 0; i < feat->render.multiple.size; ++i)
-		{
-			GFXListElem_* elem = gfx_vec_at(&feat->render.multiple, i);
-			gfx_cull_list_set_visible(elem->list, elem->ind, visible);
-		}
 	}
 }
