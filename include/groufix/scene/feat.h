@@ -71,9 +71,9 @@ typedef struct GFXFeature
 	const GFXFeatureType* type;
 
 	// Process callback, node->scene is non-NULL.
-	//  Called when the linked node is dirty, after _all_ nodes are processed.
-	//  When linked to a node, may NOT be unset when set and vice-versa!
-	//  However, can be changed to a different callback when set.
+	// - Called when the linked node is dirty, after _all_ nodes are processed.
+	// - When linked to a node, may NOT be unset when set and vice-versa!
+	//    However, can be changed to a different callback when set.
 	void (*process)(struct GFXFeature* feat, GFXNode* node);
 
 } GFXFeature;

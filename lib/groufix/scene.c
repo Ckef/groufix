@@ -67,12 +67,15 @@ static void gfx_scene_process_dirty_(GFXScene* scene)
 	assert(scene != NULL);
 
 	// Loop over all nodes in the dirty list.
-	GFXListNode* n = scene->dirty.head;
-
-	while (n != NULL)
+	while (scene->dirty.head != NULL)
 	{
 		GFXNode* node =
-			GFX_OBJ_FROM_FIELD(n, GFXNode, feats.dirty);
+			GFX_OBJ_FROM_FIELD(scene->dirty.head, GFXNode, feats.dirty);
+
+		// Unlink node from the dirty list.
+		// Do this first, process callbacks may modify the dirty list!
+		gfx_list_erase(&scene->dirty, scene->dirty.head);
+		node->feats.dirty.next = &node->feats.dirty;
 
 		// Loop over all features of the node
 		// and call their process callbacks, if set.
@@ -83,10 +86,6 @@ static void gfx_scene_process_dirty_(GFXScene* scene)
 		{
 			if (feat->process != NULL) feat->process(feat, node);
 		}
-
-		// 'unlink' node from the dirty list.
-		n = n->next;
-		node->feats.dirty.next = &node->feats.dirty;
 	}
 
 	// All nodes processed, clear dirty list.
