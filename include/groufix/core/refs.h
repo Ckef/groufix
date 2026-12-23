@@ -104,7 +104,7 @@ GFX_BIT_FIELD(GFXImageAspect)
 typedef union GFXRange
 {
 	// Buffer offset/size.
-	GFX_UNION_ANONYMOUS(
+	GFX_ANONYMOUS(struct,
 	{
 		uint64_t offset;
 		uint64_t size; // 0 for all bytes after `offset`.
@@ -113,7 +113,7 @@ typedef union GFXRange
 
 
 	// Image aspect/mips/layers.
-	GFX_UNION_ANONYMOUS(
+	GFX_ANONYMOUS(struct,
 	{
 		GFXImageAspect aspect;
 
@@ -134,7 +134,7 @@ typedef union GFXRange
 typedef union GFXRegion
 {
 	// Buffer (or host pointer) offset/size.
-	GFX_UNION_ANONYMOUS(
+	GFX_ANONYMOUS(struct,
 	{
 		uint64_t offset;
 		GFX_SUPPRESS(uint64_t size)
@@ -147,7 +147,7 @@ typedef union GFXRegion
 
 
 	// Image aspect/mip/layers/offset/extent.
-	GFX_UNION_ANONYMOUS(
+	GFX_ANONYMOUS(struct,
 	{
 		GFXImageAspect aspect; // Cannot contain both color and depth/stencil!
 
@@ -158,9 +158,29 @@ typedef union GFXRegion
 		uint32_t x;
 		uint32_t y;
 		uint32_t z;
-		uint32_t width;
-		uint32_t height;
-		uint32_t depth;
+
+		GFX_ANONYMOUS(union,
+		{
+			// Regular image extent.
+			GFX_ANONYMOUS(struct,
+			{
+				uint32_t width;
+				uint32_t height;
+				uint32_t depth;
+
+			}, reg)
+
+
+			// Blit destination offset.
+			GFX_ANONYMOUS(struct,
+			{
+				uint32_t dx;
+				uint32_t dy;
+				uint32_t dz;
+
+			}, blit)
+
+		}, extent)
 
 	}, img)
 

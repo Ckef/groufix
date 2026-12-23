@@ -33,7 +33,7 @@ typedef struct GFXRenderFeat
 		size_t count;    // Number of cull list references.
 		GFXVec multiple; // Stores { GFXCullList*, GFXCullInd, update }.
 
-		GFX_UNION_ANONYMOUS(
+		GFX_ANONYMOUS(struct,
 		{
 			size_t       size; // Same as GFXVec, 1 iff single.
 			GFXCullList* list;

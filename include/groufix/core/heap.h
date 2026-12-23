@@ -619,9 +619,9 @@ GFX_API bool gfx_copy(GFXReference src, GFXReference dst,
  * @param filter Sampling filter to apply when scaling.
  * @see gfx_copy.
  *
- * Unlike all other operations, the width/height/depth of (src|dst)Regions must
- * both be specified and may not be zero. However they may be different from
- * each other to perform a scaled copy.
+ * This is the only operation that does not use width/height/depth.
+ * Instead, dx/dy/dz of (src|dst)Regions must both be specified and
+ * none of the components can be equal.
  */
 GFX_API bool gfx_blit(GFXImageRef src, GFXImageRef dst,
                       GFXTransferFlags flags, GFXFilter filter,

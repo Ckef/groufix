@@ -148,15 +148,15 @@
 
 
 /**
- * Describe named union member as optionally anonymous in C mode.
+ * Describe named struct/union member as optionally anonymous in C mode.
  */
 #if defined (__cplusplus)
-	#define GFX_UNION_ANONYMOUS(member, name) \
-		struct member name;
+	#define GFX_ANONYMOUS(type, member, name) \
+		type member name;
 #else
-	#define GFX_UNION_ANONYMOUS(member, name) \
-		struct member; \
-		struct member name;
+	#define GFX_ANONYMOUS(type, member, name) \
+		type member; \
+		type member name;
 #endif
 
 

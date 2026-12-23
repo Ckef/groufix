@@ -761,9 +761,9 @@ static int gfx_copy_device_(GFXHeap* heap, GFXTransferFlags flags,
 			};
 
 			cRegions[r].srcOffsets[1] = (VkOffset3D){
-				.x = (int32_t)(srcRegions[r].x + srcRegions[r].width),
-				.y = (int32_t)(srcRegions[r].y + srcRegions[r].height),
-				.z = (int32_t)(srcRegions[r].z + srcRegions[r].depth)
+				.x = (int32_t)srcRegions[r].dx,
+				.y = (int32_t)srcRegions[r].dy,
+				.z = (int32_t)srcRegions[r].dz
 			};
 
 			cRegions[r].dstSubresource = (VkImageSubresourceLayers){
@@ -780,9 +780,9 @@ static int gfx_copy_device_(GFXHeap* heap, GFXTransferFlags flags,
 			};
 
 			cRegions[r].dstOffsets[1] = (VkOffset3D){
-				.x = (int32_t)(dstRegions[r].x + dstRegions[r].width),
-				.y = (int32_t)(dstRegions[r].y + dstRegions[r].height),
-				.z = (int32_t)(dstRegions[r].z + dstRegions[r].depth)
+				.x = (int32_t)dstRegions[r].dx,
+				.y = (int32_t)dstRegions[r].dy,
+				.z = (int32_t)dstRegions[r].dz
 			};
 		}
 

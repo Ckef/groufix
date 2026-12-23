@@ -852,7 +852,7 @@ typedef union GFXClear
 	int32_t  i32[4];
 	uint32_t u32[4];
 
-	GFX_UNION_ANONYMOUS(
+	GFX_ANONYMOUS(struct,
 	{
 		GFX_SUPPRESS(float    depth)
 		GFX_SUPPRESS(uint32_t stencil)
