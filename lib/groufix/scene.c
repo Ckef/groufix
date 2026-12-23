@@ -87,9 +87,6 @@ static void gfx_scene_process_dirty_(GFXScene* scene)
 			if (feat->process != NULL) feat->process(feat, node);
 		}
 	}
-
-	// All nodes processed, clear dirty list.
-	gfx_list_clear(&scene->dirty);
 }
 
 /****************************/
