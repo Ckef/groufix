@@ -79,6 +79,10 @@ uint64_t gfx_staging_compact_(const GFXUnpackRef_* ref, size_t numRegions,
 
 	// Now, firstly calculate the plain staging regions by mirroring
 	// the host regions, except getting the actual _true_ byte size.
+	// Also check if they are sorted on offset already.
+	uint64_t prevOffset = 0;
+	bool sorted = 1;
+
 	for (size_t r = 0; r < numRegions; ++r)
 	{
 		stage[r].offset = ptrRegions[r].offset;
@@ -122,12 +126,22 @@ uint64_t gfx_staging_compact_(const GFXUnpackRef_* ref, size_t numRegions,
 			stage[r].size = (last + 1) *
 				GFX_MOD_BLOCK_SIZE_(blockSize, fmt, refRegions[r].aspect);
 		}
+
+		// Check if sorted.
+		if (sorted)
+		{
+			if (stage[r].offset < prevOffset)
+				sorted = false;
+			else
+				prevOffset = stage[r].offset;
+		}
 	}
 
-	// Ok now sort them on offset real quick.
+	// Ok now sort them on offset real quick, if not sorted already.
 	// But only their `isorted` members, so we can access them in sorted order
 	// whilst the data is still in the same order as (ptr|ref)Regions.
-	gfx_sort_(stage, 0, numRegions);
+	if (!sorted)
+		gfx_sort_(stage, 0, numRegions);
 
 	// Now we can loop over all regions in 'in-buffer'-order.
 	// We want to close all gaps between any disjoint memory regions.
