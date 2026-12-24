@@ -131,7 +131,7 @@ uint64_t gfx_staging_compact_(const GFXUnpackRef_* ref, size_t numRegions,
 		if (sorted)
 		{
 			if (stage[r].offset < prevOffset)
-				sorted = false;
+				sorted = 0;
 			else
 				prevOffset = stage[r].offset;
 		}
