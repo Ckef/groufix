@@ -7,21 +7,8 @@
  */
 
 #include "groufix/core/objects.h"
-#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
-
-
-// Modify texel block size according to image aspect.
-#define GFX_MOD_BLOCK_SIZE_(blockSize, fmt, aspect) \
-	((aspect) & (GFX_IMAGE_DEPTH | GFX_IMAGE_STENCIL) ? \
-		(!((aspect) & GFX_IMAGE_STENCIL) ? \
-			(!GFX_FORMAT_HAS_DEPTH(fmt) ? blockSize : \
-			(GFX_FORMAT_HAS_STENCIL(fmt) ? blockSize & ~(uint32_t)1 : blockSize)) : \
-		!((aspect) & GFX_IMAGE_DEPTH) ? \
-			(!GFX_FORMAT_HAS_STENCIL(fmt) ? blockSize : 1) : \
-			blockSize) : \
-		blockSize)
 
 
 // Modify destination region dimensions to use as source dimensions.
@@ -53,159 +40,6 @@ typedef enum GFXCopyFlags_
 
 } GFXCopyFlags_;
 
-
-/****************************
- * Internal stage region (modified host region) definition.
- */
-typedef struct GFXStageRegion_
-{
-	uint64_t offset; // Relative to the staging buffer (NOT host pointer).
-	uint64_t size;
-
-} GFXStageRegion_;
-
-
-/****************************
- * Computes a list of staging regions that compact (modify) the regions
- * associated with the host pointer, solely for staging buffer allocation.
- * @param ref        Associated unpacked reference, must be valid and non-empty.
- * @param numRegions Must be > 0.
- * @param ptrRegions Cannot be NULL, regions to modify.
- * @param refRegions Cannot be NULL, regions associated with ref.
- * @param stage      numRegion output regions.
- * @return Resulting size of the staging buffer necessary.
- */
-static uint64_t gfx_stage_compact_(const GFXUnpackRef_* ref, size_t numRegions,
-                                   const GFXRegion* ptrRegions,
-                                   const GFXRegion* refRegions,
-                                   GFXStageRegion_* stage)
-{
-	assert(ref != NULL);
-	assert(numRegions > 0);
-	assert(ptrRegions != NULL);
-	assert(refRegions != NULL);
-	assert(stage != NULL);
-
-	// To calculate any region size when referencing an image,
-	// we need to get the type and format block size, width and height.
-	// We use GFX_FORMAT_EMPTY to indicate we're not dealing with an image.
-	GFXImageAttach_* attach =
-		GFX_UNPACK_REF_ATTACH_(*ref);
-
-	VkImageType type = GFX_GET_VK_IMAGE_TYPE_(
-		(ref->obj.image != NULL) ? ref->obj.image->base.type :
-		(ref->obj.renderer != NULL) ? attach->base.type : 0);
-
-	GFXFormat fmt =
-		(ref->obj.image != NULL) ? ref->obj.image->base.format :
-		(ref->obj.renderer != NULL) ? attach->base.format :
-		GFX_FORMAT_EMPTY;
-
-	const uint32_t blockSize = GFX_FORMAT_BLOCK_SIZE(fmt) / CHAR_BIT; // In bytes.
-	const uint32_t blockWidth = GFX_FORMAT_BLOCK_WIDTH(fmt);          // In texels.
-	const uint32_t blockHeight = GFX_FORMAT_BLOCK_HEIGHT(fmt);        // In texels.
-
-	// Now, firstly calculate the plain staging regions by mirroring
-	// the host regions, except getting the actual _true_ byte size.
-	for (size_t r = 0; r < numRegions; ++r)
-	{
-		stage[r].offset = ptrRegions[r].offset;
-
-		if (GFX_FORMAT_IS_EMPTY(fmt))
-			// If a buffer, pick the non-zero size of both regions.
-			stage[r].size = (ptrRegions[r].size == 0) ?
-				refRegions[r].size : ptrRegions[r].size;
-		else
-		{
-			// If an image, use rowSize/numRows instead of size.
-			// We perform calculation as Vulkan dictates buffer addressing.
-			// Block depth is assumed to be 1 in all cases.
-			uint32_t rowSize = ptrRegions[r].rowSize;
-			uint32_t numRows = ptrRegions[r].numRows;
-			rowSize = (rowSize == 0) ? refRegions[r].width : rowSize;
-			numRows = (numRows == 0) ? refRegions[r].height : numRows;
-			rowSize = (rowSize + blockWidth - 1) / blockWidth;
-			numRows = (numRows + blockHeight - 1) / blockHeight;
-
-			// Compute the index of the last texel to get the copy size.
-			// If the image is 1D, use layers as height.
-			// If the image is 2D, use layers as depth.
-			// If the image is 3D, it cannot have layers (!)
-			uint32_t x =
-				refRegions[r].width;
-			uint32_t y = (type == VK_IMAGE_TYPE_1D) ?
-				refRegions[r].numLayers : refRegions[r].height;
-			uint32_t z = (type == VK_IMAGE_TYPE_2D) ?
-				refRegions[r].numLayers : refRegions[r].depth;
-
-			x = (x + blockWidth - 1) / blockWidth - 1;
-			y = (y + blockHeight - 1) / blockHeight - 1;
-			z = z - 1;
-
-			const uint64_t last =
-				(z * (uint64_t)numRows + y) * (uint64_t)rowSize + x;
-			stage[r].size = (last + 1) *
-				GFX_MOD_BLOCK_SIZE_(blockSize, fmt, refRegions[r].aspect);
-		}
-	}
-
-	// Ok now sort them on offset real quick.
-	// Just use insertion sort, number of regions shouldn't be large.
-	// Besides the below compacting algorithm is O(n^2) anyway.
-	GFXStageRegion_ sort[numRegions];
-	memcpy(sort, stage, sizeof(sort));
-
-	for (size_t i = 1; i < numRegions; ++i)
-	{
-		GFXStageRegion_ t = sort[i];
-		size_t j = i;
-
-		while (j > 0 && sort[j-1].offset > t.offset)
-			sort[j] = sort[j-1], --j;
-
-		sort[j] = t;
-	}
-
-	// Now we can loop over all regions in 'in-buffer'-order.
-	// We want to get the disjoint regions of memory that get copied,
-	// and move them closer together to compact the actually allocated memory.
-	// Instead of explicitly calculating the disjoint regions,
-	// for each output stage region, loop over all sorted regions and
-	// accumulate the negative displacement to apply to the stage region.
-	uint64_t size = 0;
-
-	for (size_t r = 0; r < numRegions; ++r)
-	{
-		uint64_t displace = sort[0].offset; // Always subtract base offset.
-		GFXStageRegion_ t = sort[0];        // Current disjoint region.
-
-		for (size_t s = 1; s < numRegions; ++s)
-		{
-			// First, if we already passed the output stage region,
-			// we do not need to displace it anymore.
-			if (sort[s].offset > stage[r].offset)
-				break;
-
-			// New disjoint set?
-			if (sort[s].offset > t.offset + t.size)
-				// Yes? Apply offset & start new disjoint set.
-				displace += sort[s].offset - (t.offset + t.size),
-				t = sort[s];
-			else
-				// No? Just expand the current disjoint set.
-				t.size = GFX_MAX(t.size,
-					(sort[s].offset - t.offset) + sort[s].size);
-		}
-
-		stage[r].offset -= displace;
-
-		// Calculate the resulting size of the compacted staging buffer :)
-		// Note: the smallest offset of all stage regions will be 0!
-		size = GFX_MAX(size, stage[r].offset + stage[r].size);
-	}
-
-	return size;
-}
 
 /****************************
  * Claims (creates) the current injection metadata object of a pool.
@@ -530,7 +364,7 @@ static void gfx_copy_host_(void* ptr, void* ref,
                            GFXCopyFlags_ cpFlags, size_t numRegions,
                            const GFXRegion* ptrRegions,
                            const GFXRegion* refRegions,
-                           const GFXStageRegion_* stage)
+                           const GFXStagingRegion_* stage)
 {
 	assert(ptr != NULL);
 	assert(ref != NULL);
@@ -582,7 +416,7 @@ static int gfx_copy_device_(GFXHeap* heap, GFXTransferFlags flags,
                             const GFXUnpackRef_* refs,
                             const GFXAccessMask* masks,
                             const uint64_t* sizes,
-                            const GFXStageRegion_* stage,
+                            const GFXStagingRegion_* stage,
                             const GFXRegion* srcRegions,
                             const GFXRegion* dstRegions,
                             const GFXInject* injs)
@@ -702,11 +536,14 @@ static int gfx_copy_device_(GFXHeap* heap, GFXTransferFlags flags,
 	// Ok now record the commands, we check all src/dst resource type
 	// combinations and perform the appropriate copy command.
 	// For each different copy command, we setup its regions accordingly.
+	// Allocate regions on the heap, as there might be many.
 
 	// Buffer -> buffer copy.
 	if (srcBuffer != VK_NULL_HANDLE && dstBuffer != VK_NULL_HANDLE)
 	{
-		VkBufferCopy cRegions[numRegions];
+		VkBufferCopy* cRegions = malloc(sizeof(VkBufferCopy) * numRegions);
+		if (cRegions == NULL) goto clean;
+
 		for (size_t r = 0; r < numRegions; ++r)
 		{
 			// stage offset OR reference offset + region offset.
@@ -737,6 +574,8 @@ static int gfx_copy_device_(GFXHeap* heap, GFXTransferFlags flags,
 			rev ? dstBuffer : srcBuffer,
 			rev ? srcBuffer : dstBuffer,
 			(uint32_t)numRegions, cRegions);
+
+		free(cRegions);
 	}
 
 	// Image -> image blit.
@@ -744,7 +583,9 @@ static int gfx_copy_device_(GFXHeap* heap, GFXTransferFlags flags,
 	{
 		// Note: GFX_COPY_REVERSED_ is only allowed to be set when staging
 		// is set. Meaning if it is set, image -> image copies cannot happen.
-		VkImageBlit cRegions[numRegions];
+		VkImageBlit* cRegions = malloc(sizeof(VkImageBlit) * numRegions);
+		if (cRegions == NULL) goto clean;
+
 		for (size_t r = 0; r < numRegions; ++r)
 		{
 			cRegions[r].srcSubresource = (VkImageSubresourceLayers){
@@ -791,6 +632,8 @@ static int gfx_copy_device_(GFXHeap* heap, GFXTransferFlags flags,
 			dstImage, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
 			(uint32_t)numRegions, cRegions,
 			GFX_GET_VK_FILTER_(filter));
+
+		free(cRegions);
 	}
 
 	// Image -> image copy or resolve.
@@ -803,7 +646,10 @@ static int gfx_copy_device_(GFXHeap* heap, GFXTransferFlags flags,
 			dst->obj.image->base.format : attach->base.format;
 
 		// VkImageCopy and VkImageResolve are identical...
-		union { VkImageCopy c; VkImageResolve r; } cRegions[numRegions];
+		union { VkImageCopy c; VkImageResolve r; }* cRegions = malloc(
+			sizeof(union { VkImageCopy c; VkImageResolve r; }) * numRegions);
+
+		if (cRegions == NULL) goto clean;
 
 		for (size_t r = 0; r < numRegions; ++r)
 		{
@@ -859,6 +705,8 @@ static int gfx_copy_device_(GFXHeap* heap, GFXTransferFlags flags,
 				srcImage, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
 				dstImage, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
 				(uint32_t)numRegions, &cRegions[0].c);
+
+		free(cRegions);
 	}
 
 	// Buffer -> image or image -> buffer copy.
@@ -871,7 +719,11 @@ static int gfx_copy_device_(GFXHeap* heap, GFXTransferFlags flags,
 
 		// Note: GFX_COPY_REVERSED_ is only allowed to be set when staging
 		// is set. Meaning if it is set, it is always an image -> buffer copy.
-		VkBufferImageCopy cRegions[numRegions];
+		VkBufferImageCopy* cRegions =
+			malloc(sizeof(VkBufferImageCopy) * numRegions);
+
+		if (cRegions == NULL) goto clean;
+
 		for (size_t r = 0; r < numRegions; ++r)
 		{
 			// stage offset OR reference offset + region offset.
@@ -917,6 +769,8 @@ static int gfx_copy_device_(GFXHeap* heap, GFXTransferFlags flags,
 				VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
 				rev ? srcBuffer : dstBuffer,
 				(uint32_t)numRegions, cRegions);
+
+		free(cRegions);
 	}
 
 	// Inject signal commands.
@@ -993,11 +847,11 @@ GFX_API bool gfx_read(GFXReference src, void* dst,
 	flags |= GFX_TRANSFER_BLOCK;
 
 	// Unpack reference.
-	GFXUnpackRef_ unp = gfx_ref_unpack_(src);
+	const GFXUnpackRef_ unp = gfx_ref_unpack_(src);
 	GFXHeap* heap = GFX_UNPACK_REF_HEAP_(unp);
 
 #if !defined (NDEBUG)
-	GFXMemoryFlags mFlags = GFX_UNPACK_REF_FLAGS_(unp);
+	const GFXMemoryFlags mFlags = GFX_UNPACK_REF_FLAGS_(unp);
 
 	// Validate memory flags.
 	if (!(mFlags & (GFX_MEMORY_HOST_VISIBLE | GFX_MEMORY_READ)))
@@ -1018,11 +872,11 @@ GFX_API bool gfx_read(GFXReference src, void* dst,
 	}
 #endif
 
-	// We either map or stage, staging may remain NULL.
+	// We either map or stage, staging/stage may remain NULL.
 	// @see gfx_write for details.
 	void* ptr = NULL;
 	GFXStaging_* staging = NULL;
-	GFXStageRegion_ stage[numRegions];
+	GFXStagingRegion_* stage = NULL;
 
 	// If it is a host visible buffer, map it.
 	if (unp.obj.buffer != NULL &&
@@ -1045,14 +899,15 @@ GFX_API bool gfx_read(GFXReference src, void* dst,
 		// Therefore this is not necessarily optimal packing, however the
 		// solution would require even more faffin' about with image packing,
 		// so this is good enough :)
-		const uint64_t size = gfx_stage_compact_(
-			&unp, numRegions, dstRegions, srcRegions, stage);
+		const uint64_t size = gfx_staging_compact_(
+			&unp, numRegions, dstRegions, srcRegions, &stage);
+
+		if (size == 0) goto clean;
+
 		staging = gfx_alloc_staging_(
 			heap, VK_BUFFER_USAGE_TRANSFER_DST_BIT, size);
 
-		if (staging == NULL)
-			goto error;
-
+		if (staging == NULL) goto clean;
 		ptr = staging->vk.ptr;
 
 		// Do the resource -> staging copy.
@@ -1068,26 +923,33 @@ GFX_API bool gfx_read(GFXReference src, void* dst,
 			stage, dstRegions, srcRegions, injs))
 		{
 			gfx_free_staging_(heap, staging);
-			goto error;
+			goto clean;
 		}
 	}
 
-	// Do the staging -> host copy.
+	// Do the map/staging -> host copy.
 	gfx_copy_host_(
 		dst, ptr, GFX_COPY_REVERSED_, numRegions, dstRegions,
 		(staging == NULL) ? srcRegions : NULL,
 		(staging == NULL) ? NULL : stage);
 
-	// Unmap if not staging, free staging otherwise (we always block).
+	// Unmap if not staging.
 	if (staging == NULL)
 		gfx_unmap_(&heap->allocator, &unp.obj.buffer->alloc);
 	else
+	{
+		// Free staging otherwise (we always block).
+		// Also, done with all staging regions.
+		free(stage);
 		gfx_free_staging_(heap, staging);
+	}
 
 	return 1;
 
 
-	// Error on failure.
+	// Cleanup on failure.
+clean:
+	free(stage);
 error:
 	gfx_log_error("Read operation failed.");
 
@@ -1109,11 +971,11 @@ GFX_API bool gfx_write(const void* src, GFXReference dst,
 	assert(numInjs == 0 || injs != NULL);
 
 	// Unpack reference.
-	GFXUnpackRef_ unp = gfx_ref_unpack_(dst);
+	const GFXUnpackRef_ unp = gfx_ref_unpack_(dst);
 	GFXHeap* heap = GFX_UNPACK_REF_HEAP_(unp);
 
 #if !defined (NDEBUG)
-	GFXMemoryFlags mFlags = GFX_UNPACK_REF_FLAGS_(unp);
+	const GFXMemoryFlags mFlags = GFX_UNPACK_REF_FLAGS_(unp);
 
 	// Validate memory flags.
 	if (!(mFlags & (GFX_MEMORY_HOST_VISIBLE | GFX_MEMORY_WRITE)))
@@ -1134,10 +996,10 @@ GFX_API bool gfx_write(const void* src, GFXReference dst,
 	}
 #endif
 
-	// We either map or stage, staging may remain NULL.
+	// We either map or stage, staging/stage may remain NULL.
 	void* ptr = NULL;
 	GFXStaging_* staging = NULL;
-	GFXStageRegion_ stage[numRegions];
+	GFXStagingRegion_* stage = NULL;
 
 	// If it is a host visible buffer, map it.
 	// We cannot map images because we do not allocate linear images (!)
@@ -1159,26 +1021,30 @@ GFX_API bool gfx_write(const void* src, GFXReference dst,
 	{
 		// Compact regions associated with the host,
 		// allocate a staging buffer for it :)
-		const uint64_t size = gfx_stage_compact_(
-			&unp, numRegions, srcRegions, dstRegions, stage);
+		const uint64_t size = gfx_staging_compact_(
+			&unp, numRegions, srcRegions, dstRegions, &stage);
+
+		if (size == 0) goto clean;
+
 		staging = gfx_alloc_staging_(
 			heap, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, size);
 
-		if (staging == NULL)
-			goto error;
-
+		if (staging == NULL) goto clean;
 		ptr = staging->vk.ptr;
 	}
 
-	// Do the host -> staging copy.
+	// Do the host -> map/staging copy.
 	gfx_copy_host_(
 		(void*)src, ptr, 0, numRegions, srcRegions,
 		(staging == NULL) ? dstRegions : NULL,
 		(staging == NULL) ? NULL : stage);
 
-	// Do the staging -> resource copy.
-	if (staging != NULL)
+	// Unmap if not staging.
+	if (staging == NULL)
+		gfx_unmap_(&heap->allocator, &unp.obj.buffer->alloc);
+	else
 	{
+		// Do the staging -> resource copy otherwise.
 		// Prepare injection metadata.
 		const GFXAccessMask rMask = GFX_ACCESS_TRANSFER_WRITE;
 		const uint64_t rSize = gfx_ref_size_(dst);
@@ -1190,20 +1056,23 @@ GFX_API bool gfx_write(const void* src, GFXReference dst,
 			stage, srcRegions, dstRegions, injs))
 		{
 			gfx_free_staging_(heap, staging);
-			goto error;
+			goto clean;
 		}
-	}
 
-	// Unmap if not staging, otherwise, free staging buffer IFF blocking.
-	if (staging == NULL)
-		gfx_unmap_(&heap->allocator, &unp.obj.buffer->alloc);
-	else if (flags & GFX_TRANSFER_BLOCK)
-		gfx_free_staging_(heap, staging);
+		// Done with all staging regions.
+		free(stage);
+
+		// Free staging buffer IFF blocking.
+		if (flags & GFX_TRANSFER_BLOCK)
+			gfx_free_staging_(heap, staging);
+	}
 
 	return 1;
 
 
-	// Error on failure.
+	// Cleanup on failure.
+clean:
+	free(stage);
 error:
 	gfx_log_error("Write operation failed.");
 
@@ -1250,8 +1119,8 @@ static bool gfx_copy_(GFXReference src, GFXReference dst,
 	}
 
 #if !defined (NDEBUG)
-	GFXMemoryFlags srcFlags = GFX_UNPACK_REF_FLAGS_(refs[0]);
-	GFXMemoryFlags dstFlags = GFX_UNPACK_REF_FLAGS_(refs[1]);
+	const GFXMemoryFlags srcFlags = GFX_UNPACK_REF_FLAGS_(refs[0]);
+	const GFXMemoryFlags dstFlags = GFX_UNPACK_REF_FLAGS_(refs[1]);
 
 	// Validate memory flags.
 	if (!(srcFlags & GFX_MEMORY_READ) || !(dstFlags & GFX_MEMORY_WRITE))

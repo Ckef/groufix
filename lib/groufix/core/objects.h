@@ -1770,6 +1770,20 @@ void gfx_sems_finish_(size_t numInjs, const GFXInject* injs,
  ****************************/
 
 /**
+ * Internal staging regions (i.e. modified host regions).
+ */
+typedef struct GFXStagingRegion_
+{
+	uint64_t offset; // Relative to the staging buffer (NOT host pointer).
+	uint64_t size;
+
+	// For internal use (sorting) of gfx_staging_compact_.
+	size_t isorted;
+
+} GFXStagingRegion_;
+
+
+/**
  * Allocates a backing image from a heap.
  * @param heap   Cannot be NULL.
  * @param attach Cannot be NULL, { .width, .height, .depth } > 0.
@@ -1832,6 +1846,23 @@ void gfx_free_stagings_(GFXHeap* heap, GFXTransfer_* transfer);
  * Not thread-safe with respect to the heap or pool!
  */
 bool gfx_flush_transfer_(GFXHeap* heap, GFXTransferPool_* pool);
+
+/**
+ * Computes a list of staging regions that compact (modify) the regions
+ * associated with a host pointer, solely for staging buffer allocation.
+ * @param ref        Associated unpacked reference, must be valid and non-empty.
+ * @param numRegions Must be > 0.
+ * @param ptrRegions Cannot be NULL, regions to modify.
+ * @param refRegions Cannot be NULL, regions associated with ref.
+ * @param outRegions Cannot be NULL, numRegions output regions.
+ * @return Resulting size of the staging buffer necessary, zero on failure.
+ *
+ * Must _always_ call free() on *outRegions after this call!
+ */
+uint64_t gfx_staging_compact_(const GFXUnpackRef_* ref, size_t numRegions,
+                              const GFXRegion* ptrRegions,
+                              const GFXRegion* refRegions,
+                              GFXStagingRegion_** outRegions);
 
 
 /****************************

@@ -28,6 +28,7 @@
  *
  * GFX_SORT_SWAP_(list, lIndex, rIndex)
  *   Swaps two elements of a list type by size_t indices.
+ *   Must be able to append a semicolon!
  *
  * Default values implement sorting an `int` array.
  */
@@ -133,7 +134,7 @@ static void gfx_insertsort_(GFX_SORT_LIST_T_ list, size_t l, size_t r)
 		{
 			const GFX_SORT_ELEM_T_ jElem = GFX_SORT_GET_ELEM_(list, j - 1);
 
-			if (GFX_SORT_CMP_LIST_(list, jElem, iElem) > 0)
+			if ((GFX_SORT_CMP_LIST_(list, jElem, iElem)) > 0)
 				GFX_SORT_SWAP_(list, j, j - 1);
 			else
 				break;
@@ -158,7 +159,7 @@ static void gfx_heapify_(GFX_SORT_LIST_T_ list, size_t l, size_t len, size_t s)
 	{
 		const GFX_SORT_ELEM_T_ sElem = GFX_SORT_GET_ELEM_(list, l + s);
 		const GFX_SORT_ELEM_T_ iElem = GFX_SORT_GET_ELEM_(list, l + i);
-		if (GFX_SORT_CMP_LIST_(list, iElem, sElem) > 0)
+		if ((GFX_SORT_CMP_LIST_(list, iElem, sElem)) > 0)
 			largest = i;
 
 		// Check if right child is larger.
@@ -166,7 +167,7 @@ static void gfx_heapify_(GFX_SORT_LIST_T_ list, size_t l, size_t len, size_t s)
 		{
 			const GFX_SORT_ELEM_T_ tElem = largest == s ? sElem : iElem;
 			const GFX_SORT_ELEM_T_ jElem = GFX_SORT_GET_ELEM_(list, l + j);
-			if (GFX_SORT_CMP_LIST_(list, jElem, tElem) > 0)
+			if ((GFX_SORT_CMP_LIST_(list, jElem, tElem)) > 0)
 				largest = j;
 		}
 
